@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mme.comic import Panel
 from mme.render import render
+from mme.sync import verify_mp4
 from mme.timeline import load
 
 
@@ -82,5 +83,31 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(len(before), 2)
         render(plan, self.root / "other.mp4")
         self.assertEqual(times(), before)
+        # Uma correção no balão deve substituir apenas o segundo plano na montagem.
+        panel = Panel(500)
+        panel.frame()
+        panel.speech(0, 500, "A", "Até logo!")
+        panel.save(self.root / "test.ass")
+        edited = self.root / "edited.mp4"
+        render(plan, edited)
+        after = times()
+        self.assertEqual(len(after.keys() - before.keys()), 1)
+        self.assertEqual({name: after[name] for name in before}, before)
+        self.assertLessEqual(verify_mp4(edited, plan), 1000 / plan.fps)
+
+        def frame_hashes(video):
+            hashes = subprocess.check_output([
+                "ffmpeg", "-v", "error", "-i", str(video), "-map", "0:v:0",
+                "-f", "framehash", "-"
+            ])
+            return [line.rsplit(b",", 1)[-1] for line in hashes.splitlines()
+                    if not line.startswith(b"#")]
+
+        original_frames = frame_hashes(out)
+        edited_frames = frame_hashes(edited)
+        cut = plan.shots[0].frames
+        self.assertEqual(len(edited_frames), plan.frames)
+        self.assertEqual(original_frames[:cut], edited_frames[:cut])
+        self.assertNotEqual(original_frames[cut:], edited_frames[cut:])
         with self.assertRaises(FileExistsError):
             render(plan, out)
