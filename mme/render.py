@@ -1,6 +1,7 @@
 """Montagem de planos com cache de vídeo, áudio contínuo e legenda opcional."""
 
 import hashlib
+import re
 import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -12,8 +13,16 @@ from .timeline import Shot, Timeline
 from .sync import read_srt, write_srt
 
 
-def _run(args: list[str], cwd: Path) -> None:
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *args], cwd=cwd, check=True)
+def _run(args: list[str], cwd: Path, peaks=None) -> None:
+    if peaks is None:
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *args], cwd=cwd, check=True)
+        return
+    result = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-benchmark", *args],
+                            cwd=cwd, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace")[-800:])
+    for peak in re.findall(rb"maxrss=(\d+)Ki?B", result.stderr):
+        peaks.append(int(peak))
 
 
 def _background(shot: Shot, fps: int, height: int) -> str:
@@ -61,13 +70,33 @@ def _filters(shot: Shot, fps: int, height: int = 720) -> str:
     return base + "," + chain
 
 
-def _segment(shot: Shot, fps: int, cache: Path, height: int = 720) -> Path:
+def select_encoder(requested: str) -> str:
+    """Probe actual encoding, since some drivers expose an incompatible SDK."""
+    if requested == "libx264":
+        return requested
+    if requested not in ("auto", "h264_nvenc"):
+        raise ValueError("Unknown H.264 encoder")
+    probe = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                            "color=s=1280x720", "-frames:v", "2", "-c:v", "h264_nvenc",
+                            "-preset", "p4", "-cq", "20", "-bf", "0", "-f", "null", "-"],
+                           stderr=subprocess.PIPE)
+    if probe.returncode == 0:
+        return "h264_nvenc"
+    if requested != "auto":
+        raise RuntimeError(probe.stderr.decode(errors="replace")[:500])
+    return "libx264"
+
+
+def _segment(shot: Shot, fps: int, cache: Path, height: int = 720, encoder="libx264",
+             peaks=None) -> Path:
     graph = _filters(shot, fps, height)
     filters = (["-/filter_complex", "layers.txt", "-map", "[out]"]
                if shot.layers else ["-vf", graph])
+    tuning = (["-threads", "3", "-preset", "veryfast", "-crf", "20"]
+              if encoder == "libx264" else ["-preset", "p4", "-cq", "20", "-b:v", "0"])
     options = [
-        "-r", str(fps), "-an", "-frames:v", str(shot.frames), *filters, "-c:v", "libx264",
-        "-threads", "3", "-preset", "veryfast", "-crf", "20", "-bf", "0",
+        "-r", str(fps), "-an", "-frames:v", str(shot.frames), *filters, "-c:v", encoder,
+        *tuning, "-bf", "0",
         "-pix_fmt", "yuv420p", "-video_track_timescale", str(fps * 1000),
     ]
     signature = hashlib.sha256(repr(options).encode())
@@ -90,12 +119,13 @@ def _segment(shot: Shot, fps: int, cache: Path, height: int = 720) -> Path:
             inputs += ["-filter_complex_threads", "1"]
             for layer in shot.layers:
                 inputs += ["-framerate", str(fps), "-i", str(layer.image)]
-        _run([*inputs, *options, "segment.mp4"], folder)
+        _run([*inputs, *options, "segment.mp4"], folder, peaks)
         (folder / "segment.mp4").replace(dest)
     return dest
 
 
-def render(timeline: Timeline, output: Path, jobs: int = 2) -> None:
+def render(timeline: Timeline, output: Path, jobs: int = 2, *, encoder="libx264",
+           preview=False, peaks=None) -> None:
     output = output.resolve()
     if output.suffix.lower() != ".mp4":
         raise ValueError("A saída deve ser MP4")
@@ -103,12 +133,15 @@ def render(timeline: Timeline, output: Path, jobs: int = 2) -> None:
         raise FileExistsError(f"Saída já existente: {output}")
     if not shutil.which("ffmpeg"):
         raise RuntimeError("Instale o FFmpeg com libx264 e libass no PATH")
+    encoder = select_encoder(encoder)
+    height = 360 if preview else timeline.height
+    print(f"{encoder} | {height}p")
     cache = output.parent / ".mme-cache"
     cache.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         parts = []
         def segment(shot):
-            return _segment(shot, timeline.fps, cache, timeline.height)
+            return _segment(shot, timeline.fps, cache, height, encoder, peaks)
 
         for i, part in enumerate(pool.map(segment, timeline.shots)):
             parts.append(part)
@@ -141,4 +174,4 @@ def render(timeline: Timeline, output: Path, jobs: int = 2) -> None:
             maps += ["-map", f"{index}:s:0", "-c:s", "mov_text", "-metadata:s:s:0",
                      "language=por", "-disposition:s:0", "0"]
         duration = timeline.frames / timeline.fps
-        _run([*inputs, *maps, "-t", f"{duration:.8f}", "-movflags", "+faststart", str(output)], folder)
+        _run([*inputs, *maps, "-t", f"{duration:.8f}", "-movflags", "+faststart", str(output)], folder, peaks)

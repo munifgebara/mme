@@ -110,3 +110,13 @@ A versão inicial exige direção por cena. O autor marca os pontos do rosto e p
 Guarde roteiros privados, arte, áudio e cenas em `local/`, ignorado pelo Git. Use `out/` para resultados. Confira os arquivos preparados antes de qualquer publicação. A única mídia publicada é o trecho autorizado em `docs/amostra.mp4`.
 
 [Próximas etapas e critérios de aceite](https://github.com/munifgebara/mme/issues)
+
+## Prévias e codificação
+
+Use `python -m mme examples/demo.json --preview -o out/previa.mp4` para gerar uma cópia em 640 × 360 mantendo os cortes, os quadros e o áudio. A linha de comando testa o NVENC com dois quadros. Use `--encoder libx264` para forçar a CPU ou `--encoder h264_nvenc` para exigir uma GPU compatível. A aceleração se aplica à codificação.
+
+Execute `python -m examples.benchmark` na raiz do repositório. Cada execução começa com cache vazio e um único processo de codificação. O relatório mostra tempo, maior pico de memória de um processo FFmpeg em KiB quando disponível, tamanho em bytes e desvio de tempo. O teste inclui NVENC quando disponível.
+
+## Volume das falas
+
+Use uma faixa de voz isolada em PCM16 mono antes de misturar os efeitos. Informe intervalos em milissegundos, em ordem e sem sobreposição. O [exemplo em Python](README.md#dialogue-levels) mede LUFS e pico verdadeiro por fala. Desconsidere silêncio e amostras abaixo de 400 ms ao escolher o ganho de cada personagem. Os ajustes por emoção e por fala são relativos e têm transições de 12 ms por padrão. Verifique a mixagem codificada com `check_mix`.

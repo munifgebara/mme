@@ -109,5 +109,12 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(len(edited_frames), plan.frames)
         self.assertEqual(original_frames[:cut], edited_frames[:cut])
         self.assertNotEqual(original_frames[cut:], edited_frames[cut:])
+        preview = self.root / "preview.mp4"
+        render(plan, preview, preview=True)
+        self.assertLessEqual(verify_mp4(preview, plan), 1000 / plan.fps)
+        size = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                        "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                                        str(preview)])
+        self.assertEqual(size.strip(), b"640,360")
         with self.assertRaises(FileExistsError):
             render(plan, out)

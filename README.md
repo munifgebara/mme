@@ -110,3 +110,26 @@ The engine still needs shot direction and facial landmarks. Script validation ch
 The `.mme-cache` directory sits beside the output file. Image and layer content, keyframes, overlays and encoding options identify each segment. Changing only the audio reuses the rendered shots. Use a new output directory after updating fonts or FFmpeg.
 
 Keep private scripts, illustrations and recordings under `local/`, which Git ignores. Use `out/` for renders. Review staged files before publishing. The only public media file is `docs/amostra.mp4`.
+
+## Previews and encoding
+
+Run `python -m mme examples/demo.json --preview -o out/preview.mp4` for a 640 × 360 copy with the original frame count, cuts and audio. The CLI probes NVENC by encoding two frames. Use `--encoder libx264` to force CPU encoding or `--encoder h264_nvenc` to require compatible hardware and drivers. Only encoding is accelerated. The Python render function defaults to libx264.
+
+Run `python -m examples.benchmark` from the repository root. Each pass uses a fresh cache and one worker. The report includes elapsed seconds, the largest individual FFmpeg peak RSS (KiB where available), output bytes and timing drift. Compare with NVENC on supported hosts.
+
+## Dialogue levels
+
+Use isolated mono PCM16 speech before adding effects. Supply ordered, non-overlapping intervals in milliseconds. Review reliable neutral lines by speaker before choosing a baseline. Each adjustment is relative, so quiet and emphatic lines retain their dynamics.
+
+```python
+from pathlib import Path
+from mme.dialogue import Line, balance, measure, check_mix
+
+voice = Path("voice.wav")
+lines = [Line(0, 900, "A", "lab"), Line(950, 2100, "B", "lab", "whisper", -0.5)]
+print([measure(voice, line) for line in lines])
+balance(voice, Path("balanced.wav"), lines, {"A": -2}, {"whisper": 0.5})
+# After mixing and rendering, run check_mix(Path("episode.mp4")).
+```
+
+A measurement includes LUFS, true peak in dBTP and an unreliable flag for silence or samples below 400 ms. Gain ramps default to 12 ms. Check the encoded mix for intersample peaks before release.

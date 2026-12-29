@@ -10,6 +10,8 @@ from .sync import verify_mp4
 def main() -> None:
     parser = argparse.ArgumentParser(description="Monlevade Motion Engine")
     parser.add_argument("script", type=Path, help="roteiro JSON")
+    parser.add_argument("--preview", action="store_true", help="Render 360p without retiming")
+    parser.add_argument("--encoder", choices=("auto", "libx264", "h264_nvenc"), default="auto")
     parser.add_argument("-o", "--output", type=Path, help="produzir MP4 após validar")
     parser.add_argument("--verify", type=Path, help="conferir MP4 existente com FFprobe")
     parser.add_argument("-j", "--jobs", type=int, default=2, choices=range(1, 9))
@@ -21,7 +23,7 @@ def main() -> None:
         print(f"{len(timeline.shots)} planos | {timeline.frames} quadros | "
               f"{timeline.frames / timeline.fps:.3f} s")
         if args.output:
-            render(timeline, args.output, args.jobs)
+            render(timeline, args.output, args.jobs, encoder=args.encoder, preview=args.preview)
         if args.verify:
             error = verify_mp4(args.verify, timeline)
             print(f"Desvio máximo de tempo no MP4: {error:.4f} ms")
