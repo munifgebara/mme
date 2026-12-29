@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .layers import Key, Layer, parse_layers
 from .sync import read_srt
 
 
@@ -15,6 +16,8 @@ class Shot:
     zoom_end: float
     focus: tuple[float, float]
     overlay: Path | None
+    layers: tuple[Layer, ...] = ()
+    camera: tuple[Key, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,7 @@ class Timeline:
     audio: Path | None
     subtitles: Path | None
     subtitle_offset_ms: int = 0
+    height: int = 720
 
     @property
     def frames(self) -> int:
@@ -49,9 +53,12 @@ def _media(base: Path, value: object, suffixes: set[str], field: str) -> Path:
 
 def load(path: Path) -> Timeline:
     data = json.loads(path.read_text(encoding="utf-8-sig"))
-    _fields(data, {"version", "fps", "shots", "audio", "subtitles", "subtitle_offset_ms"}, "roteiro")
+    _fields(data, {"version", "fps", "shots", "audio", "subtitles", "subtitle_offset_ms", "height"}, "roteiro")
     if type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("version deve ser 1")
+    height = data.get("height", 720)
+    if type(height) is not int or height not in (720, 1080):
+        raise ValueError("height must be 720 or 1080")
     fps = data.get("fps", 24)
     if type(fps) is not int or not 1 <= fps <= 60:
         raise ValueError("fps deve ser inteiro entre 1 e 60")
@@ -69,7 +76,7 @@ def load(path: Path) -> Timeline:
     previous = 0
     for i, item in enumerate(data["shots"]):
         field = f"shots[{i}]"
-        _fields(item, {"image", "end_ms", "zoom", "focus", "overlay"}, field)
+        _fields(item, {"image", "end_ms", "zoom", "focus", "overlay", "layers", "camera"}, field)
         end = item.get("end_ms")
         if type(end) is not int:
             raise ValueError(f"{field}.end_ms deve ser inteiro")
@@ -91,7 +98,8 @@ def load(path: Path) -> Timeline:
         if "overlay" in item:
             overlay = _media(path.parent, item["overlay"], {".ass"}, field + ".overlay")
         image = _media(path.parent, item.get("image"), {".png", ".jpg", ".jpeg", ".mp4"}, field + ".image")
-        shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay))
+        layers, camera = parse_layers(item, path.parent, stop - previous, field)
+        shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay, layers, camera))
         previous = stop
     offset = data.get("subtitle_offset_ms", 0)
     if type(offset) is not int or ("subtitle_offset_ms" in data and not subtitles):
@@ -100,4 +108,4 @@ def load(path: Path) -> Timeline:
         cues = read_srt(subtitles, offset)
         if cues[-1][1] * fps > previous * 1000:
             raise ValueError("A legenda ultrapassa o último quadro")
-    return Timeline(fps, tuple(shots), audio, subtitles, offset)
+    return Timeline(fps, tuple(shots), audio, subtitles, offset, height)

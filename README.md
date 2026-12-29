@@ -38,7 +38,7 @@ The commands create a test image, validate the script, render two shots, verify 
 }
 ```
 
-Paths may be absolute or relative to the script. Use trusted local files. The output is a 1280 × 720 H.264 MP4 with yuv420p pixel format.
+Paths may be absolute or relative to the script. Use trusted local files. The default output is a 1280 × 720 H.264 MP4 with yuv420p pixel format. Set `height` to 1080 for 1920 × 1080.
 
 | Field | Meaning |
 | --- | --- |
@@ -54,6 +54,10 @@ Paths may be absolute or relative to the script. Use trusted local files. The ou
 | `subtitles` | Optional UTF-8 SRT file, embedded as a selectable Portuguese track. |
 | `subtitle_offset_ms` | Optional signed integer. Positive values delay all subtitles. The default is zero. |
 
+## Animate a scene
+
+[Layers, parallax, diagonal panels and lettering](docs/animation.md) explains the optional `layers` and `camera` tracks. Run the synthetic observatory and speech examples without any private assets. Use FFmpeg with `-/filter_complex` support for layers.
+
 ## Add a speech balloon
 
 Run this code where you want to save the overlay, with `mme` on your Python path. The pilot used Arial, Comic Sans MS, Impact and Consolas on Windows. Fonts affect text placement.
@@ -65,7 +69,7 @@ from mme.comic import Panel
 panel = Panel(5000)
 panel.frame()
 panel.caption(0, 1800, "In the workshop")
-panel.speech(1900, 4900, "Lia", "Did you hear that?", right=True)
+panel.dialogue(1900, 4900, "Lia", "Did you hear that?", {"Lia": (420, 290)})
 panel.save(Path("speech.ass"))
 ```
 
@@ -95,12 +99,14 @@ Run `python -m mme script.json --verify movie.mp4` to compare video timestamps, 
 | --- | --- |
 | `mme.timeline` | Validate input paths and convert absolute cuts to frame counts |
 | `mme.comic` | Draw borders, captions, speech balloons and shapes in ASS |
+| `mme.layers` | Animate transparent overlays, pivots and camera parallax |
+| `mme.panels` and `mme.lettering` | Compose panel crops and bind dialogue to speakers |
 | `mme.poses` | Project facial landmarks and draw eye and mouth poses |
 | `mme.sync` | Read SRT, mix audio and verify MP4 timing |
 | `mme.render` | Render shots in parallel, cache segments and assemble the episode |
 
 The engine still needs shot direction and facial landmarks. Script validation checks paths and extensions. FFmpeg decodes the media during rendering.
 
-The `.mme-cache` directory sits beside the output file. Image content, overlays and encoding options identify each segment. Changing only the audio reuses the rendered shots. Use a new output directory after updating fonts or FFmpeg.
+The `.mme-cache` directory sits beside the output file. Image and layer content, keyframes, overlays and encoding options identify each segment. Changing only the audio reuses the rendered shots. Use a new output directory after updating fonts or FFmpeg.
 
 Keep private scripts, illustrations and recordings under `local/`, which Git ignores. Use `out/` for renders. Review staged files before publishing. The only public media file is `docs/amostra.mp4`.

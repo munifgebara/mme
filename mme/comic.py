@@ -1,7 +1,10 @@
 """Objetos de quadrinhos com tempos locais em milissegundos, para o filtro ASS."""
 
-import textwrap
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .lettering import Style, clamp, layout, measure, wrap
 
 INK = "0C1828"
 GOLD = "FFCD43"
@@ -34,7 +37,8 @@ def color(rgb: str) -> str:
 
 
 class Panel:
-    def __init__(self, duration: int):
+    def __init__(self, duration: int, style=Style()):
+        self.style = style
         self.duration = duration
         self.events = []
 
@@ -45,7 +49,7 @@ class Panel:
             self.events.append(line + "{" + tags + "}" + content)
 
     def shape(self, t, u, path, fill=INK, layer=1, fx="", stroke=0):
-        tags = rf"\an7\pos(0,0)\p1\bord{stroke}\3c{color(INK)}\c{color(fill)}{fx}"
+        tags = rf"\an7\pos(0,0)\p1\bord{stroke}\3c{color(self.style.ink)}\c{color(fill)}{fx}"
         self.add(t, u, layer, tags, path)
 
     def rect(self, t, u, x, y, w, h, fill=INK, layer=1, fx="", stroke=0):
@@ -58,35 +62,91 @@ class Panel:
         self.add(t, u, layer, tags, clean)
 
     def frame(self):
-        for thickness, fill in [(16, INK), (9, PAPER)]:
+        for thickness, fill in [(16, self.style.ink), (9, self.style.paper)]:
             for x, y, w, h in [(0, 0, 1280, thickness), (0, 720-thickness, 1280, thickness),
                                (0, 0, thickness, 720), (1280-thickness, 0, thickness, 720)]:
-                self.rect(0, self.duration, x, y, w, h, fill, 10 + (fill == PAPER))
+                self.rect(0, self.duration, x, y, w, h, fill, 10 + (fill == self.style.paper))
 
-    def caption(self, t, u, text, x=54, y=54, fill=GOLD):
-        width = 46 + sum(10 if c in " I.," else 27 if c in "MW" else 19 for c in text.upper())
-        self.rect(t, u, x+7, y+7, width, 54)
-        self.rect(t, u, x, y, width, 54, fill, 3, stroke=3)
-        self.text(t, u, x+width//2, y+27, text.upper(), 31, INK, fx=r"\i1")
+    def caption(self, t, u, text, x=54, y=54, fill=None):
+        s = self.style
+        lines = wrap(text.upper(), 31, 1280-2*s.margin-46)
+        w, h = max(measure(line, 31) for line in lines)+46, 20+34*len(lines)
+        if h > 720-2*s.margin:
+            raise ValueError("Caption exceeds the safe area")
+        x, y = clamp(x, s.margin, 1280-w-s.margin), clamp(y, s.margin, 720-h-s.margin)
+        self.rect(t, u, x+6, y+6, w, h, s.ink, 4)
+        self.rect(t, u, x, y, w, h, fill or s.accent, 4, stroke=3)
+        self.text(t, u, x+w//2, y+h//2, "\n".join(lines), 31, s.ink, s.font, fx=r"\i1")
+
+    def effect(self, t, u, x, y, text, size=76, fill=None):
+        s = self.style
+        if not 24 <= size <= 144:
+            raise ValueError("Effect size must be in [24, 144]")
+        lines = wrap(text.upper(), size, 1280-2*s.margin-30)
+        w, h = max(measure(line, size) for line in lines)+30, len(lines)*size+20
+        if h > 720-2*s.margin:
+            raise ValueError("Effect exceeds the safe area")
+        x = clamp(x, s.margin+w//2, 1280-s.margin-w//2)
+        y = clamp(y, s.margin+h//2, 720-s.margin-h//2)
+        fx = (rf"\bord4\3c{color(s.ink)}\shad4\4c{color(s.ink)}"
+              r"\fad(70,80)\fscx78\fscy78\t(0,140,\fscx100\fscy100)")
+        self.text(t, u, x, y, "\n".join(lines), size, fill or s.accent, s.display, 8, fx)
+
+    def dialogue(self, t, u, speaker, speech, faces, *, label=None, thought=False):
+        """Map speaker IDs to mouth positions. Return the geometry for review."""
+        s = self.style
+        box = layout(s, speech, speaker, faces, label)
+        x, y, w, h = box.x, box.y, box.w, box.h
+        r, b = x+w, y+h
+        top = bottom = left = right = ""
+        if box.tip:
+            tx, ty = box.tip
+            a = clamp(tx+(-42 if tx > x+w/2 else 42), x+44, r-44)
+            if thought:
+                start = y if ty < y else b
+                for j, rad in enumerate((5, 8, 11)):
+                    px, py = round(tx+(a-tx)*j/3), round(ty+(start-ty)*j/3)
+                    self.rect(t, u, px-rad, py-rad, 2*rad, 2*rad, s.paper, 6, stroke=2)
+            elif y <= ty <= b:
+                mid = clamp(ty+24, y+39, b-39)
+                if tx < x:
+                    left = f"{x} {mid+16} {tx} {ty} {x} {mid-16}"
+                else:
+                    right = f"{r} {mid-16} {tx} {ty} {r} {mid+16}"
+            elif ty < y:
+                top = f"{a-18} {y} {tx} {ty} {a+18} {y}"
+            else:
+                bottom = f"{a+18} {b} {tx} {ty} {a-18} {b}"
+        path = (f"m {x+22} {y} l {top} {r-22} {y} b {r} {y} {r} {y} {r} {y+22} "
+                f"l {right} {r} {b-22} b {r} {b} {r} {b} {r-22} {b} l {bottom} {x+22} {b} "
+                f"b {x} {b} {x} {b} {x} {b-22} l {left} {x} {y+22} b {x} {y} {x} {y} {x+22} {y}")
+        self.shape(t, u, path, s.paper, 6, rf"\shad4\4c{color(s.ink)}", 4)
+        name = (label or speaker).upper()
+        badge = measure(name, 23)+31
+        self.rect(t, u, x+(w-badge)//2, y+9, badge, 30, s.accent, 7)
+        self.text(t, u, x+w//2, y+24, name, 23, s.ink, s.font, 8)
+        self.text(t, u, x+w//2, y+(h+32)//2+2, "\n".join(box.lines), s.size,
+                  s.ink, s.font, 8, r"\i1" if thought else "")
+        return box
 
     def speech(self, t, u, who, speech, right=True):
-        # Cartucho com cauda e nome, inclusive para falas fora de quadro.
-        lines = textwrap.wrap(speech, width=39, break_long_words=False)
-        size = 34 if max(map(len, lines)) < 34 else 31
-        width = max(340, 66 + max(map(len, lines)) * (18 if size == 34 else 16))
-        h = 47 + len(lines) * (size+3)
-        x, y = (1217-width if right else 63), 641-h
-        r = x + width
-        a = x+79 if right else r-79
-        sign = -1 if right else 1
-        path = (f"m {x} {y} l {a-19} {y} {a+sign*44} {y-42} {a+20} {y} "
-                f"{r} {y} {r-12} {y+h} {x-12} {y+h}")
-        self.shape(t, u, path, PAPER, 6, "", 5)
-        self.text(t, u, x+width//2-5, y+h//2+2, "\n".join(lines), size, INK,
-                  "Comic Sans MS", 7, "")
-        name_x = r-165 if right else x+16
-        self.rect(t, u, name_x, y-24, 144, 39, GOLD, 7, stroke=3)
-        self.text(t, u, name_x+72, y-5, who.upper(), 26, INK, layer=8, fx=r"\i1")
+        # Legacy side-only placement. Prefer dialogue() with speaker coordinates.
+        return self.dialogue(t, u, who, speech, {who: (916 if right else 364, 390)})
 
     def save(self, path: Path) -> None:
         path.write_text(HEADER + "\n".join(self.events) + "\n", encoding="utf-8")
+
+    def sprite(self, path: Path, width=1280, height=720):
+        """Render the first instant of a vector drawing as a transparent PNG."""
+        if path.suffix.lower() != ".png" or not all(type(v) is int and v > 0 for v in (width, height)):
+            raise ValueError("Expected a PNG path and positive integer dimensions")
+        with TemporaryDirectory() as tmp:
+            header = HEADER.replace("PlayResX: 1280", f"PlayResX: {width}")
+            header = header.replace("PlayResY: 720", f"PlayResY: {height}")
+            (Path(tmp) / "drawing.ass").write_text(header + "\n".join(self.events) + "\n", encoding="utf-8")
+            subprocess.run([
+                "ffmpeg", "-v", "error", "-nostdin", "-n", "-f", "lavfi", "-i",
+                f"color=black@0:s={width}x{height},format=rgba",
+                "-vf", "ass=drawing.ass:alpha=1", "-frames:v", "1", "-update", "1",
+                str(path.resolve())
+            ], cwd=tmp, check=True)

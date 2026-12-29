@@ -43,12 +43,16 @@ O primeiro comando cria um cartão de teste. O segundo valida o roteiro sem rend
 ```
 
 - Todos os caminhos de entrada são relativos ao JSON ou absolutos. Use apenas material local confiável.
-- `fps` aceita inteiros de 1 a 60 e assume 24. A saída é 1280 × 720, H.264, yuv420p. O recorte central preenche 16:9.
+- `fps` aceita inteiros de 1 a 60 e assume 24. A saída padrão é 1280 × 720, H.264, yuv420p. Use `height` igual a 1080 para gerar 1920 × 1080. O recorte central preenche 16:9.
 - Cada plano começa no fim do anterior. `end_ms` é o tempo absoluto do corte, exclusivo. O motor arredonda a posição de cada corte para o quadro mais próximo e exige pelo menos um quadro por plano.
 - `image` aceita JPG, PNG ou MP4. Um MP4 começa no primeiro quadro, usa só o vídeo e mantém o último quadro se for curto.
 - `zoom` define os fatores inicial e final de 1 a 10 para uma imagem. `focus` indica o centro desejado em coordenadas normalizadas após o recorte, limitado às bordas. A câmera usa frações de pixel para suavizar aproximações lentas. Os padrões são [1, 1] e [0.5, 0.5].
 - `overlay` é um arquivo ASS opcional com tempos relativos ao início do plano. As formas e falas ficam gravadas na imagem. As fontes instaladas influenciam o desenho. Testado com Arial, Comic Sans MS, Impact e Consolas no Windows.
 - `audio` aceita WAV, MP3, FLAC e M4A. A faixa global é codificada em AAC, aparada ou completada com silêncio até o último corte. `subtitles` incorpora o SRT como faixa opcional em português. Ambos são opcionais.
+
+## Animar uma cena
+
+O [guia de camadas, paralaxe, painéis diagonais e letreiramento](docs/animacao.md) explica os campos opcionais `layers` e `camera`. Os exemplos do observatório e dos balões funcionam sem os materiais privados. Para as camadas, use FFmpeg com suporte a `-/filter_complex`.
 
 ## Criar um balão
 
@@ -61,7 +65,7 @@ from mme.comic import Panel
 panel = Panel(5000)
 panel.frame()
 panel.caption(0, 1800, "Na oficina")
-panel.speech(1900, 4900, "Lia", "Ouviu isso?", right=True)
+panel.dialogue(1900, 4900, "Lia", "Ouviu isso?", {"Lia": (420, 290)})
 panel.save(Path("fala.ass"))
 ```
 
@@ -91,11 +95,13 @@ O comando `python -m mme roteiro.json --verify filme.mp4` usa o FFprobe para com
 | --- | --- |
 | `mme.timeline` | Validar a estrutura, localizar mídias e calcular os quadros dos cortes |
 | `mme.comic` | Desenhar molduras, balões, caixas de narração e gráficos em ASS |
+| `mme.layers` | Animar camadas transparentes, articulações e paralaxe de câmera |
+| `mme.panels` e `mme.lettering` | Compor os recortes e vincular falas aos personagens |
 | `mme.poses` | Projetar pontos da arte na câmera e desenhar poses de olhos e boca |
 | `mme.sync` | Ler SRT, mixar áudio e conferir os tempos do MP4 |
 | `mme.render` | Processar planos em paralelo, reutilizar segmentos e montar áudio e legendas |
 
-O diretório `.mme-cache` fica ao lado do vídeo. O conteúdo da imagem, do overlay e os parâmetros de codificação identificam o segmento. Uma alteração de áudio reaproveita o vídeo. Mudanças nas fontes do sistema ou no FFmpeg exigem nova pasta de saída para evitar reaproveitar quadros antigos.
+O diretório `.mme-cache` fica ao lado do vídeo. O conteúdo da imagem e das camadas, os quadros-chave, o overlay e os parâmetros de codificação identificam o segmento. Uma alteração de áudio reaproveita o vídeo. Mudanças nas fontes do sistema ou no FFmpeg exigem nova pasta de saída para evitar reaproveitar quadros antigos.
 
 A versão inicial exige direção por cena. O autor marca os pontos do rosto e prepara as poses e falas antes da montagem. A validação do JSON confere arquivo e extensão. A decodificação de mídia é feita pelo FFmpeg.
 

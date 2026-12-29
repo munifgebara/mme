@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .layers import composite
 from .timeline import Shot, Timeline
 from .sync import read_srt, write_srt
 
@@ -15,17 +16,18 @@ def _run(args: list[str], cwd: Path) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *args], cwd=cwd, check=True)
 
 
-def _filters(shot: Shot, fps: int) -> str:
+def _background(shot: Shot, fps: int, height: int) -> str:
+    size = f"{height*16//9}:{height}"
     if shot.image.suffix.lower() == ".mp4":
         if (shot.zoom_start, shot.zoom_end) != (1, 1):
             raise ValueError("O zoom é aplicado somente a imagens")
-        chain = f"fps={fps},scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
+        chain = f"fps={fps},scale={size}:force_original_aspect_ratio=increase,crop={size}"
         chain += f",tpad=stop_mode=clone:stop={shot.frames}"
     else:
         x, y = shot.focus
         steps = max(1, round((shot.frames - 1) * 0.83))
         # Coordenadas fracionárias evitam que o centro oscile com o zoom.
-        z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*(1-cos(PI*min(in/{steps},1)))/2)"
+        z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*(1-cos(PI*min((in-1)/{steps},1)))/2)"
         # Um erro de ponto flutuante ao voltar a 1x pode inverter os limites de clip.
         if shot.zoom_start > shot.zoom_end == 1:
             z = f"max(1,{z})"
@@ -33,7 +35,7 @@ def _filters(shot: Shot, fps: int) -> str:
         top = f"clip({y:.9f}-0.5/{z},0,1-1/{z})"
         right, bottom = f"({left}+1/{z})", f"({top}+1/{z})"
         repeat = f"loop=loop={shot.frames-1}:size=1:start=0,settb=1/{fps},setpts=N,"
-        chain = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,"
+        chain = f"scale={size}:force_original_aspect_ratio=increase,crop={size},"
         moving = shot.zoom_start != shot.zoom_end
         if moving:
             chain += repeat
@@ -46,20 +48,32 @@ def _filters(shot: Shot, fps: int) -> str:
         if not moving:
             chain += repeat
         chain += "eq=contrast=1.07:saturation=1.15"
-    chain += ",setsar=1,format=yuv420p"
+    return chain + ",setsar=1"
+
+
+def _filters(shot: Shot, fps: int, height: int = 720) -> str:
+    base = _background(shot, fps, height)
+    chain = "format=yuv420p"
     if shot.overlay:
         chain += ",ass=overlay.ass"
-    return chain
+    if shot.layers:
+        return composite(shot.layers, shot.camera, fps, shot.frames, height, base, chain)
+    return base + "," + chain
 
 
-def _segment(shot: Shot, fps: int, cache: Path) -> Path:
+def _segment(shot: Shot, fps: int, cache: Path, height: int = 720) -> Path:
+    graph = _filters(shot, fps, height)
+    filters = (["-/filter_complex", "layers.txt", "-map", "[out]"]
+               if shot.layers else ["-vf", graph])
     options = [
-        "-r", str(fps), "-an", "-frames:v", str(shot.frames), "-vf", _filters(shot, fps), "-c:v", "libx264",
+        "-r", str(fps), "-an", "-frames:v", str(shot.frames), *filters, "-c:v", "libx264",
         "-threads", "3", "-preset", "veryfast", "-crf", "20", "-bf", "0",
         "-pix_fmt", "yuv420p", "-video_track_timescale", str(fps * 1000),
     ]
     signature = hashlib.sha256(repr(options).encode())
-    for source in (shot.image, shot.overlay):
+    if shot.layers:
+        signature.update(graph.encode())
+    for source in (shot.image, shot.overlay, *(layer.image for layer in shot.layers)):
         if source:
             with source.open("rb") as stream:
                 signature.update(hashlib.file_digest(stream, "sha256").digest())
@@ -70,7 +84,13 @@ def _segment(shot: Shot, fps: int, cache: Path) -> Path:
         folder = Path(tmp)
         if shot.overlay:
             shutil.copyfile(shot.overlay, folder / "overlay.ass")
-        _run(["-filter_threads", "1", "-i", str(shot.image), *options, "segment.mp4"], folder)
+        inputs = ["-filter_threads", "1", "-i", str(shot.image)]
+        if shot.layers:
+            (folder / "layers.txt").write_text(graph, encoding="ascii")
+            inputs += ["-filter_complex_threads", "1"]
+            for layer in shot.layers:
+                inputs += ["-framerate", str(fps), "-i", str(layer.image)]
+        _run([*inputs, *options, "segment.mp4"], folder)
         (folder / "segment.mp4").replace(dest)
     return dest
 
@@ -87,7 +107,10 @@ def render(timeline: Timeline, output: Path, jobs: int = 2) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         parts = []
-        for i, part in enumerate(pool.map(lambda shot: _segment(shot, timeline.fps, cache), timeline.shots)):
+        def segment(shot):
+            return _segment(shot, timeline.fps, cache, timeline.height)
+
+        for i, part in enumerate(pool.map(segment, timeline.shots)):
             parts.append(part)
             print(f"Plano {i+1}/{len(timeline.shots)}", flush=True)
 
