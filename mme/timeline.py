@@ -4,6 +4,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .sync import read_srt
+
 
 @dataclass(frozen=True)
 class Shot:
@@ -21,6 +23,7 @@ class Timeline:
     shots: tuple[Shot, ...]
     audio: Path | None
     subtitles: Path | None
+    subtitle_offset_ms: int = 0
 
     @property
     def frames(self) -> int:
@@ -46,7 +49,7 @@ def _media(base: Path, value: object, suffixes: set[str], field: str) -> Path:
 
 def load(path: Path) -> Timeline:
     data = json.loads(path.read_text(encoding="utf-8-sig"))
-    _fields(data, {"version", "fps", "shots", "audio", "subtitles"}, "roteiro")
+    _fields(data, {"version", "fps", "shots", "audio", "subtitles", "subtitle_offset_ms"}, "roteiro")
     if type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("version deve ser 1")
     fps = data.get("fps", 24)
@@ -90,4 +93,11 @@ def load(path: Path) -> Timeline:
         image = _media(path.parent, item.get("image"), {".png", ".jpg", ".jpeg", ".mp4"}, field + ".image")
         shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay))
         previous = stop
-    return Timeline(fps, tuple(shots), audio, subtitles)
+    offset = data.get("subtitle_offset_ms", 0)
+    if type(offset) is not int or ("subtitle_offset_ms" in data and not subtitles):
+        raise ValueError("subtitle_offset_ms requer um inteiro e um arquivo SRT")
+    if subtitles:
+        cues = read_srt(subtitles, offset)
+        if cues[-1][1] * fps > previous * 1000:
+            raise ValueError("A legenda ultrapassa o último quadro")
+    return Timeline(fps, tuple(shots), audio, subtitles, offset)

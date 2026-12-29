@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .timeline import Shot, Timeline
+from .sync import read_srt, write_srt
 
 
 def _run(args: list[str], cwd: Path) -> None:
@@ -23,13 +24,28 @@ def _filters(shot: Shot, fps: int) -> str:
     else:
         x, y = shot.focus
         steps = max(1, round((shot.frames - 1) * 0.83))
-        z = f"{shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*(1-cos(PI*min(on/{steps},1)))/2"
-        chain = (
-            "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
-            "format=yuv444p,"
-            f"zoompan=z='{z}':x='iw*{x:.8f}-iw/zoom/2':y='ih*{y:.8f}-ih/zoom/2':"
-            f"d={shot.frames}:s=1280x720:fps={fps},eq=contrast=1.07:saturation=1.15"
-        )
+        # Coordenadas fracionárias evitam que o centro oscile com o zoom.
+        z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*(1-cos(PI*min(in/{steps},1)))/2)"
+        # Um erro de ponto flutuante ao voltar a 1x pode inverter os limites de clip.
+        if shot.zoom_start > shot.zoom_end == 1:
+            z = f"max(1,{z})"
+        left = f"clip({x:.9f}-0.5/{z},0,1-1/{z})"
+        top = f"clip({y:.9f}-0.5/{z},0,1-1/{z})"
+        right, bottom = f"({left}+1/{z})", f"({top}+1/{z})"
+        repeat = f"loop=loop={shot.frames-1}:size=1:start=0,settb=1/{fps},setpts=N,"
+        chain = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,"
+        moving = shot.zoom_start != shot.zoom_end
+        if moving:
+            chain += repeat
+        if moving or shot.zoom_start != 1:
+            chain += (
+                f"perspective=x0='W*{left}':y0='H*{top}':x1='W*{right}':y1='H*{top}':"
+                f"x2='W*{left}':y2='H*{bottom}':x3='W*{right}':y3='H*{bottom}':"
+                "eval=frame:interpolation=linear,"
+            )
+        if not moving:
+            chain += repeat
+        chain += "eq=contrast=1.07:saturation=1.15"
     chain += ",setsar=1,format=yuv420p"
     if shot.overlay:
         chain += ",ass=overlay.ass"
@@ -38,7 +54,7 @@ def _filters(shot: Shot, fps: int) -> str:
 
 def _segment(shot: Shot, fps: int, cache: Path) -> Path:
     options = [
-        "-an", "-frames:v", str(shot.frames), "-vf", _filters(shot, fps), "-c:v", "libx264",
+        "-r", str(fps), "-an", "-frames:v", str(shot.frames), "-vf", _filters(shot, fps), "-c:v", "libx264",
         "-threads", "3", "-preset", "veryfast", "-crf", "20", "-bf", "0",
         "-pix_fmt", "yuv420p", "-video_track_timescale", str(fps * 1000),
     ]
@@ -79,14 +95,25 @@ def render(timeline: Timeline, output: Path, jobs: int = 2) -> None:
     with TemporaryDirectory(dir=cache) as tmp:
         folder = Path(tmp)
         playlist = folder / "sequence.txt"
-        playlist.write_text("".join(f"file '../{p.name}'\n" for p in parts), encoding="ascii")
+        # Durações absolutas em microssegundos evitam acumular o arredondamento
+        # em milissegundos de cada contêiner MP4.
+        lines = []
+        frames = previous_us = 0
+        for part, shot in zip(parts, timeline.shots):
+            frames += shot.frames
+            end_us = round(frames * 1_000_000 / timeline.fps)
+            lines.append(f"file '../{part.name}'\nduration {(end_us-previous_us)/1e6:.6f}\n")
+            previous_us = end_us
+        playlist.write_text("".join(lines), encoding="ascii")
         inputs = ["-f", "concat", "-safe", "0", "-i", "sequence.txt"]
         maps = ["-map", "0:v:0", "-c:v", "copy"]
         if timeline.audio:
             inputs += ["-i", str(timeline.audio)]
             maps += ["-map", "1:a:0", "-af", "apad", "-c:a", "aac", "-b:a", "128k"]
         if timeline.subtitles:
-            inputs += ["-i", str(timeline.subtitles)]
+            cues = read_srt(timeline.subtitles, timeline.subtitle_offset_ms)
+            write_srt(folder / "captions.srt", cues)
+            inputs += ["-i", "captions.srt"]
             index = 2 if timeline.audio else 1
             maps += ["-map", f"{index}:s:0", "-c:s", "mov_text", "-metadata:s:s:0",
                      "language=por", "-disposition:s:0", "0"]

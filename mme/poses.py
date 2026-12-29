@@ -15,15 +15,15 @@ class Camera:
     focus: tuple[float, float]
 
     def project(self, i: int, x: float, y: float) -> tuple[float, float]:
-        """Espelha o recorte central 16:9 e a trajetória do filtro zoompan."""
+        """Espelha o recorte central 16:9 e a trajetória do filtro perspective."""
         k = min(i / max(1, round((self.frames - 1) * 0.83)), 1)
         z = self.zoom[0] + (self.zoom[1]-self.zoom[0])*(1-cos(pi*k))/2
         scale = max(1920 / self.width, 1080 / self.height)
         x = (x-self.width/2)*scale + 960
         y = (y-self.height/2)*scale + 540
-        w, h = int(1920/z), int(1080/z)
-        left = int(max(0, min(1920-w, self.focus[0]*1920 - 960/z)))
-        top = int(max(0, min(1080-h, self.focus[1]*1080 - 540/z)))
+        w, h = 1920/z, 1080/z
+        left = max(0, min(1920-w, self.focus[0]*1920 - 960/z))
+        top = max(0, min(1080-h, self.focus[1]*1080 - 540/z))
         return (x-left)*1280/w, (y-top)*720/h
 
 
