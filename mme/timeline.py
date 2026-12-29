@@ -1,0 +1,93 @@
+"""Validação de roteiro e quantização das marcações absolutas do áudio."""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Shot:
+    image: Path
+    frames: int
+    zoom_start: float
+    zoom_end: float
+    focus: tuple[float, float]
+    overlay: Path | None
+
+
+@dataclass(frozen=True)
+class Timeline:
+    fps: int
+    shots: tuple[Shot, ...]
+    audio: Path | None
+    subtitles: Path | None
+
+    @property
+    def frames(self) -> int:
+        return sum(shot.frames for shot in self.shots)
+
+
+def _fields(obj: object, allowed: set[str], context: str) -> None:
+    if not isinstance(obj, dict):
+        raise ValueError(f"{context} deve ser um objeto JSON")
+    unknown = obj.keys() - allowed
+    if unknown:
+        raise ValueError(f"{context} contém campos desconhecidos: {sorted(unknown)}")
+
+
+def _media(base: Path, value: object, suffixes: set[str], field: str) -> Path:
+    if not isinstance(value, str) or Path(value).suffix.lower() not in suffixes:
+        raise ValueError(f"{field} requer um arquivo com extensão em {sorted(suffixes)}")
+    path = (base / value).resolve()
+    if not path.is_file():
+        raise ValueError(f"{field}: arquivo ausente em {path}")
+    return path
+
+
+def load(path: Path) -> Timeline:
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    _fields(data, {"version", "fps", "shots", "audio", "subtitles"}, "roteiro")
+    if type(data.get("version")) is not int or data["version"] != 1:
+        raise ValueError("version deve ser 1")
+    fps = data.get("fps", 24)
+    if type(fps) is not int or not 1 <= fps <= 60:
+        raise ValueError("fps deve ser inteiro entre 1 e 60")
+    if not isinstance(data.get("shots"), list) or not data["shots"]:
+        raise ValueError("shots deve conter pelo menos um plano")
+
+    audio = None
+    if "audio" in data:
+        audio = _media(path.parent, data["audio"], {".wav", ".mp3", ".flac", ".m4a"}, "audio")
+
+    subtitles = None
+    if "subtitles" in data:
+        subtitles = _media(path.parent, data["subtitles"], {".srt"}, "subtitles")
+    shots = []
+    previous = 0
+    for i, item in enumerate(data["shots"]):
+        field = f"shots[{i}]"
+        _fields(item, {"image", "end_ms", "zoom", "focus", "overlay"}, field)
+        end = item.get("end_ms")
+        if type(end) is not int:
+            raise ValueError(f"{field}.end_ms deve ser inteiro")
+        # Arredondar a posição absoluta evita acumular erro a cada corte.
+        stop = (end * fps + 500) // 1000
+        if stop <= previous:
+            raise ValueError(f"{field}.end_ms deve avançar pelo menos um quadro")
+        zoom = item.get("zoom", [1, 1])
+        if not isinstance(zoom, list) or len(zoom) != 2 or not all(
+            type(z) in (float, int) and 1 <= z <= 10 for z in zoom
+        ):
+            raise ValueError(f"{field}.zoom requer dois fatores entre 1 e 10")
+        focus = item.get("focus", [0.5, 0.5])
+        if not isinstance(focus, list) or len(focus) != 2 or not all(
+            type(n) in (float, int) and 0 <= n <= 1 for n in focus
+        ):
+            raise ValueError(f"{field}.focus requer duas coordenadas entre 0 e 1")
+        overlay = None
+        if "overlay" in item:
+            overlay = _media(path.parent, item["overlay"], {".ass"}, field + ".overlay")
+        image = _media(path.parent, item.get("image"), {".png", ".jpg", ".jpeg", ".mp4"}, field + ".image")
+        shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay))
+        previous = stop
+    return Timeline(fps, tuple(shots), audio, subtitles)

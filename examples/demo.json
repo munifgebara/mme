@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "fps": 24,
+  "shots": [
+    {"image": "chart.png", "end_ms": 2000, "zoom": [1.0, 1.4]},
+    {"image": "chart.png", "end_ms": 4000, "zoom": [2.0, 1.0]}
+  ]
+}

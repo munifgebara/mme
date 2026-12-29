@@ -1,0 +1,33 @@
+# Arquivos pessoais e resultados locais
+/local/
+/out/
+*.mp4
+*.mov
+*.mkv
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.srt
+*.vtt
+*.epub
+*.jpg
+*.jpeg
+*.png
+*.webp
+.env
+.env.*
+# Python e editores
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.mme-cache/
