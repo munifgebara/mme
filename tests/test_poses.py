@@ -26,3 +26,22 @@ class PoseTest(unittest.TestCase):
         self.assertEqual(p.events, [])
         draw_pose(p, 0, 80, cam, 0, (800, 450, 5, 3, "FFCC99"), "blink")
         self.assertEqual(len(p.events), 2)
+
+class SpeechTest(unittest.TestCase):
+    def test_dialogue(self):
+        from mme.poses import mouth_pose
+
+        # A e B em quadro, C fora. Cada linha representa uma janela de áudio.
+        for who, amplitude, thought, expected in [
+            ("A", 5000, False, ("open", None)),
+            ("B", 2000, False, (None, "mid")),
+            ("C", 5000, False, (None, None)),
+            ("A", 0, False, (None, None)),
+            ("B", 5000, True, (None, None)),
+        ]:
+            samples = [amplitude, -amplitude] * 500
+            actual = tuple(mouth_pose(c, who, samples, thought=thought) for c in "AB")
+            self.assertEqual(actual, expected)
+        self.assertEqual(mouth_pose("A", "A", [2000], override="open"), "open")
+        self.assertIsNone(mouth_pose("A", "A", [5000], override="closed"))
+        self.assertIsNone(mouth_pose("A", "A", [0], override="open"))

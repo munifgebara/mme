@@ -2,6 +2,14 @@
 
 Motor de animação limitada para quadrinhos narrados. Um roteiro JSON define cortes em milissegundos, enquadramentos e camadas gráficas. Python organiza os planos. FFmpeg processa as imagens, codifica cada trecho e monta o episódio com uma única faixa de narração.
 
+## Erros e acertos · amostra de 15 segundos
+
+[Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
+
+Zero tira a mão do mouse. Aos poucos, os pontos começam a aparecer sobre o mapa de Maringá.
+
+O trecho de *O Mistério da Rua Monlevade*, de Munif Gebara Junior, mostra a abertura pré-renderizada em C# e integrada ao piloto pelo MME. O episódio completo e os materiais de produção permanecem privados. [Como o piloto foi produzido](docs/piloto.md).
+
 ## Teste local de quatro segundos
 
 Use Python 3.11 ou superior, FFmpeg com libx264 e libass e FFprobe no PATH. A execução a partir da raiz do repositório usa apenas a biblioteca padrão do Python. Não requer chave de API.
@@ -69,6 +77,6 @@ A versão inicial exige direção por cena. O autor marca os pontos do rosto e p
 
 ## Materiais do livro
 
-Guarde roteiros privados, arte, áudio e cenas em `local/`, ignorado pelo Git. Use `out/` para resultados. Confira os arquivos preparados antes de qualquer publicação. O repositório contém apenas o motor, testes e um exemplo sintético.
+Guarde roteiros privados, arte, áudio e cenas em `local/`, ignorado pelo Git. Use `out/` para resultados. Confira os arquivos preparados antes de qualquer publicação. A única mídia publicada é o trecho autorizado em `docs/amostra.mp4`.
 
 [Próximas etapas e critérios de aceite](https://github.com/munifgebara/mme/issues)

@@ -86,3 +86,21 @@ def split_speech(text, timed_words, limit=68):
         groups.append((timed_words[first]-timed_words[0], " ".join(words[first:stop])))
         first = stop
     return groups
+
+def mouth_pose(character, speaker, samples, *, thought=False, override=None,
+               quiet=1080, loud=3960):
+    """Pose de um quadro a partir de amostras mono PCM16 e do locutor ativo.
+
+    Retorna None para manter o desenho de repouso. A correção manual só se
+    aplica a uma fala audível do personagem em quadro.
+    """
+    if not character or speaker != character or thought or not len(samples):
+        return None
+    if not 0 <= quiet < loud:
+        raise ValueError("Limiares de energia inválidos")
+    if override not in (None, "closed", "mid", "open"):
+        raise ValueError("Pose inválida")
+    energy = sum(int(s) ** 2 for s in samples) / len(samples)
+    if energy <= quiet ** 2 or override == "closed":
+        return None
+    return override or ("open" if energy > loud ** 2 else "mid")
