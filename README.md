@@ -1,55 +1,62 @@
 # Monlevade Motion Engine
 
-Motor de animação limitada para quadrinhos narrados. Um roteiro JSON define cortes em milissegundos, enquadramentos e camadas gráficas. Python organiza os planos. FFmpeg processa as imagens, codifica cada trecho e monta o episódio com uma única faixa de narração.
+**English** · [Português do Brasil](README.pt-BR.md)
 
-## Erros e acertos · amostra de 15 segundos
+Turn illustrated panels and a recorded narration into a motion comic. Set the cuts, camera movements and overlays in a JSON script. Python schedules the shots and FFmpeg renders them locally, then adds a continuous soundtrack and optional subtitles.
 
-[Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
+[Watch the 15-second sample with audio](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4) · [Pilot production notes](docs/pilot.md) · [Roadmap](https://github.com/munifgebara/mme/issues)
 
-Zero tira a mão do mouse. Aos poucos, os pontos começam a aparecer sobre o mapa de Maringá.
+In *Erros e acertos*, Zero takes his hand off the mouse. Dots begin to appear on a map of Maringá. This excerpt from *O Mistério da Rua Monlevade* by Munif Gebara Junior uses an opening sequence created in C# and imported into the Python engine. Only the sample is public.
 
-O trecho de *O Mistério da Rua Monlevade*, de Munif Gebara Junior, mostra a abertura pré-renderizada em C# e integrada ao piloto pelo MME. O episódio completo e os materiais de produção permanecem privados. [Como o piloto foi produzido](docs/piloto.md).
+## Render a four-second demo
 
-## Teste local de quatro segundos
-
-Use Python 3.11 ou superior, FFmpeg com libx264 e libass e FFprobe no PATH. A execução a partir da raiz do repositório usa apenas a biblioteca padrão do Python. Não requer chave de API.
+Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.
 
 ```powershell
 ffmpeg -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 -update 1 examples/chart.png
 python -m mme examples/demo.json
 python -m mme examples/demo.json -o out/demo.mp4
+python -m mme examples/demo.json --verify out/demo.mp4
 python -m unittest discover -s tests -v
 ```
 
-O primeiro comando cria um cartão de teste. O segundo valida o roteiro sem renderizar. O terceiro produz um MP4 com dois planos e 96 quadros. Use um nome de saída novo a cada tentativa. O parâmetro `-j 4` processa até quatro planos em paralelo.
+The commands create a test image, validate the script, render two shots, verify the 96 video frames and run the test suite. Use a fresh output filename on subsequent runs. Add `-j 4` to the render command to process up to four shots at once.
 
-## Roteiro v1
+## Write a script
 
 ```json
 {
   "version": 1,
   "fps": 12,
-  "audio": "voz.wav",
-  "subtitles": "legendas.srt",
+  "audio": "voice.wav",
+  "subtitles": "captions.srt",
   "shots": [
-    {"image": "abertura.mp4", "end_ms": 3000},
-    {"image": "cena.jpg", "end_ms": 8000, "focus": [0.35, 0.4],
-     "zoom": [1.0, 1.65], "overlay": "fala.ass"}
+    {"image": "opening.mp4", "end_ms": 3000},
+    {"image": "scene.jpg", "end_ms": 8000, "focus": [0.35, 0.4],
+     "zoom": [1.0, 1.65], "overlay": "speech.ass"}
   ]
 }
 ```
 
-- Todos os caminhos de entrada são relativos ao JSON ou absolutos. Use apenas material local confiável.
-- `fps` aceita inteiros de 1 a 60 e assume 24. A saída é 1280 × 720, H.264, yuv420p. O recorte central preenche 16:9.
-- Cada plano começa no fim do anterior. `end_ms` é o tempo absoluto do corte, exclusivo. O motor arredonda a posição de cada corte para o quadro mais próximo e exige pelo menos um quadro por plano.
-- `image` aceita JPG, PNG ou MP4. Um MP4 começa no primeiro quadro, usa só o vídeo e mantém o último quadro se for curto.
-- `zoom` define os fatores inicial e final de 1 a 10 para uma imagem. `focus` indica o centro desejado em coordenadas normalizadas após o recorte, limitado às bordas. Os padrões são [1, 1] e [0.5, 0.5].
-- `overlay` é um arquivo ASS opcional com tempos relativos ao início do plano. As formas e falas ficam gravadas na imagem. As fontes instaladas influenciam o desenho. Testado com Arial, Comic Sans MS, Impact e Consolas no Windows.
-- `audio` aceita WAV, MP3, FLAC e M4A. A faixa global é codificada em AAC, aparada ou completada com silêncio até o último corte. `subtitles` incorpora o SRT como faixa opcional em português. Ambos são opcionais.
+Paths may be absolute or relative to the script. Use trusted local files. The output is a 1280 × 720 H.264 MP4 with yuv420p pixel format.
 
-## Criar um balão
+| Field | Meaning |
+| --- | --- |
+| `version` | Use `1`. |
+| `fps` | Integer between 1 and 60. Defaults to 24. |
+| `shots` | One or more consecutive shots. The first starts at zero. |
+| `image` | JPG, PNG or MP4. The engine center-crops to fill 16:9. MP4 input starts at frame zero, ignores audio and holds the last frame if needed. |
+| `end_ms` | Absolute end time in milliseconds, exclusive. Each cut rounds to the nearest frame and must advance by at least one frame. |
+| `zoom` | For stills, start and end factors between 1 and 10. Defaults to `[1, 1]`. Fractional camera coordinates keep slow zooms steady. |
+| `focus` | Desired center after cropping, clamped to the image edges. Both coordinates range from 0 to 1. Defaults to `[0.5, 0.5]`. |
+| `overlay` | Optional ASS file with shot-relative times. Text and shapes are burned into the video. |
+| `audio` | Optional WAV, MP3, FLAC or M4A. The engine encodes AAC and trims or pads with silence to the last cut. |
+| `subtitles` | Optional UTF-8 SRT file, embedded as a selectable Portuguese track. |
+| `subtitle_offset_ms` | Optional signed integer. Positive values delay all subtitles. The default is zero. |
 
-Execute o exemplo a partir da pasta que vai receber o arquivo de sobreposição, com o pacote disponível no caminho do Python.
+## Add a speech balloon
+
+Run this code where you want to save the overlay, with `mme` on your Python path. The pilot used Arial, Comic Sans MS, Impact and Consolas on Windows. Fonts affect text placement.
 
 ```python
 from pathlib import Path
@@ -57,26 +64,43 @@ from mme.comic import Panel
 
 panel = Panel(5000)
 panel.frame()
-panel.caption(0, 1800, "Na oficina")
-panel.speech(1900, 4900, "Lia", "Ouviu isso?", right=True)
-panel.save(Path("fala.ass"))
+panel.caption(0, 1800, "In the workshop")
+panel.speech(1900, 4900, "Lia", "Did you hear that?", right=True)
+panel.save(Path("speech.ass"))
 ```
 
-## Organização
+## Mix and verify audio
 
-| Módulo | Responsabilidade |
+Prepare aligned tracks starting at time zero. Add leading silence to place effects later. The first track sets the duration. Each number is a gain in dB. The mixer checks the floating-point peak before writing a 48 kHz PCM16 WAV and rejects peaks at or above 0 dBFS. Use a new filename and set `audio` to `mix.wav` in the script.
+
+```python
+from pathlib import Path
+from mme.sync import mix_audio
+
+peak = mix_audio([
+    (Path("voice.wav"), -1),
+    (Path("room.wav"), -12),
+    (Path("effects.wav"), -6),
+], Path("mix.wav"))
+print(f"{peak:.2f} dBFS")
+```
+
+To adjust a single cue, edit its timestamps in the SRT. The parser reports the first empty, malformed, reversed or overlapping cue. The adjusted cues must fit inside the video.
+
+Run `python -m mme script.json --verify movie.mp4` to compare video timestamps, audio boundaries and subtitle intervals against the script using FFprobe. It fails if the timing error exceeds one frame. This checks container timing. Review the voice and lip movements by ear and eye.
+
+## Modules and cache
+
+| Module | Responsibility |
 | --- | --- |
-| `mme.timeline` | Validar a estrutura, localizar mídias e calcular os quadros dos cortes |
-| `mme.comic` | Desenhar molduras, balões, caixas de narração e gráficos em ASS |
-| `mme.poses` | Projetar pontos da arte na câmera e desenhar poses de olhos e boca |
-| `mme.render` | Processar planos em paralelo, reutilizar segmentos e montar áudio e legendas |
+| `mme.timeline` | Validate input paths and convert absolute cuts to frame counts |
+| `mme.comic` | Draw borders, captions, speech balloons and shapes in ASS |
+| `mme.poses` | Project facial landmarks and draw eye and mouth poses |
+| `mme.sync` | Read SRT, mix audio and verify MP4 timing |
+| `mme.render` | Render shots in parallel, cache segments and assemble the episode |
 
-O diretório `.mme-cache` fica ao lado do vídeo. O conteúdo da imagem, do overlay e os parâmetros de codificação identificam o segmento. Uma alteração de áudio reaproveita o vídeo. Mudanças nas fontes do sistema ou no FFmpeg exigem nova pasta de saída para evitar reaproveitar quadros antigos.
+The engine still needs shot direction and facial landmarks. Script validation checks paths and extensions. FFmpeg decodes the media during rendering.
 
-A versão inicial exige direção por cena. O autor marca os pontos do rosto e prepara as poses e falas antes da montagem. A validação do JSON confere arquivo e extensão. A decodificação de mídia é feita pelo FFmpeg.
+The `.mme-cache` directory sits beside the output file. Image content, overlays and encoding options identify each segment. Changing only the audio reuses the rendered shots. Use a new output directory after updating fonts or FFmpeg.
 
-## Materiais do livro
-
-Guarde roteiros privados, arte, áudio e cenas em `local/`, ignorado pelo Git. Use `out/` para resultados. Confira os arquivos preparados antes de qualquer publicação. A única mídia publicada é o trecho autorizado em `docs/amostra.mp4`.
-
-[Próximas etapas e critérios de aceite](https://github.com/munifgebara/mme/issues)
+Keep private scripts, illustrations and recordings under `local/`, which Git ignores. Use `out/` for renders. Review staged files before publishing. The only public media file is `docs/amostra.mp4`.

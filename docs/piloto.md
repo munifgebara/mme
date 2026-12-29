@@ -1,5 +1,7 @@
 # Piloto de animação limitada
 
+[English](pilot.md) · **Português do Brasil** · [Início](../README.pt-BR.md)
+
 O teste da [issue #7](https://github.com/munifgebara/mme/issues/7) abrangeu um capítulo de 18min48s. A [amostra pública](amostra.mp4) vai de aproximadamente 00:08 a 00:23. A cena de abertura foi criada em C# antes da implementação do motor Python.
 
 ## Processo e medições
