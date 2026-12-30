@@ -10,6 +10,12 @@ In *Erros e acertos*, Zero takes his hand off the mouse. Dots begin to appear on
 
 [Render a series from aligned audio](docs/serial.md) with the optional Python renderer. It adds speaker portraits, in-frame captions and scene navigation.
 
+## Keep the original panel layout
+
+For ongoing episodes use the original local renderer at 1280 × 720 and 24 fps. Import an already narrated chapter with `mme.aligned.read_aligned(path, duration_ms)`. Each row includes the words attached to its block ID. Use `split_cues(row, limit=54)` for speech or `split_cues(row, limit=83)` for narration. These yield absolute millisecond intervals and text. Subtract the shot start for the ASS panel only. Match balloon anchors by speaker ID and use a named caption when no anchor is available.
+
+Build the usual shots with `Panel`, then write `classic_script(shots, audio, subtitles, duration_ms)` as JSON next to the files it references. The last cut follows the audio, including trailing silence. Render with `python -m mme episode.json -o out/episode.mp4 -j 2` and check with `python -m mme episode.json --verify out/episode.mp4`. The automatic encoder probe falls back to the CPU when NVENC cannot start. Audio generation is separate. This workflow needs no optional Python packages for rendering.
+
 ## Render a four-second demo
 
 Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.

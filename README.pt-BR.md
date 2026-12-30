@@ -6,6 +6,12 @@ Motor de animação limitada para quadrinhos narrados. Um roteiro JSON define co
 
 [Gere uma série a partir do áudio sincronizado](docs/serial.pt-BR.md) com o renderizador opcional em Python. Ele inclui retratos, legendas no quadro e navegação por cena.
 
+## Manter o visual dos primeiros capítulos
+
+Para os próximos episódios, use o renderizador local original em 1280 × 720 a 24 fps. Gere a narração separadamente no Colab e importe os tempos com `mme.aligned.read_aligned(path, duration_ms)`. Cada bloco recebe suas próprias palavras pelo identificador. Use `split_cues(row, limit=54)` para falas e `split_cues(row, limit=83)` para narração. A função retorna início e fim absolutos em milissegundos e o texto. Subtraia o início do plano apenas para a camada ASS. Vincule o balão ao identificador do personagem e use uma legenda com nome se faltar uma posição confiável.
+
+Monte os planos com `Panel` e salve o resultado de `classic_script(shots, audio, subtitles, duration_ms)` como JSON junto aos arquivos referenciados. O último corte acompanha a duração do áudio, incluindo o silêncio final. Renderize com `python -m mme episodio.json -o out/episodio.mp4 -j 2` e confira com `python -m mme episodio.json --verify out/episodio.mp4`. A escolha automática usa a CPU quando o NVENC não inicia. O renderizador original dispensa pacotes opcionais do Python.
+
 ## Erros e acertos · amostra de 15 segundos
 
 [Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
