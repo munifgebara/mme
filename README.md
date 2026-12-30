@@ -16,6 +16,8 @@ For ongoing episodes use the original local renderer at 1280 × 720 and 24 fps. 
 
 Build the usual shots with `Panel`, then write `classic_script(shots, audio, subtitles, duration_ms)` as JSON next to the files it references. The last cut follows the audio, including trailing silence. Render with `python -m mme episode.json -o out/episode.mp4 -j 2` and check with `python -m mme episode.json --verify out/episode.mp4`. The automatic encoder probe falls back to the CPU when NVENC cannot start. Audio generation is separate. This workflow needs no optional Python packages for rendering.
 
+Use `python -m mme episode.json --verify out/episode.mp4 --json` for a technical report with dimensions, codec, frame and scene counts, timing drift and measured audio levels. This emits no local paths or dialogue.
+
 ## Render a four-second demo
 
 Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.

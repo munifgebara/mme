@@ -12,6 +12,8 @@ Para os próximos episódios, use o renderizador local original em 1280 × 720 a
 
 Monte os planos com `Panel` e salve o resultado de `classic_script(shots, audio, subtitles, duration_ms)` como JSON junto aos arquivos referenciados. O último corte acompanha a duração do áudio, incluindo o silêncio final. Renderize com `python -m mme episodio.json -o out/episodio.mp4 -j 2` e confira com `python -m mme episodio.json --verify out/episodio.mp4`. A escolha automática usa a CPU quando o NVENC não inicia. O renderizador original dispensa pacotes opcionais do Python.
 
+Use `python -m mme episodio.json --verify out/episodio.mp4 --json` para obter um relatório com dimensões, codec, total de quadros e cenas, desvio de tempo e níveis de áudio. Ele omite os caminhos locais e as falas.
+
 ## Erros e acertos · amostra de 15 segundos
 
 [Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
