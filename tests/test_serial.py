@@ -21,3 +21,11 @@ class SerialTests(unittest.TestCase):
         cues = [(4, 8, "one"), (9, 17, "two"), (19, 20, "...")]
         self.assertEqual([x[-1] for x in s.speakers(rows, cues)], ["A", "B", None])
 
+
+    def test_scene_cuts(self):
+        rows = [self.block(50, 900), self.block(24000, 30000, scene=2)]
+        shots = s.shot_list(rows, 31000, {1: ["a", "b"], 2: ["c"]})
+        self.assertEqual([r[3] for r in shots], ["a", "b", "c"])
+        self.assertEqual([r[0] for r in shots], [0, 12000, 24000])
+        self.assertRaises(ValueError, s.shot_list, rows, 31000, {1: ["a"]})
+

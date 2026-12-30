@@ -44,3 +44,23 @@ def speakers(rows, cues):
             j += 1
         yield a, b, words, who
 
+
+def shot_list(rows, duration, artwork, seconds=10):
+    """Return (start, end, scene, image, serial) tuples with gapless coverage."""
+    if seconds <= 0:
+        raise ValueError("Shot length must be positive")
+    starts = {}
+    for item in rows:
+        starts.setdefault(item["cena"], item["inicio_ms"])
+    bounds = [0, *list(starts.values())[1:], duration]
+    shots = []
+    for scene, a, b in zip(starts, bounds, bounds[1:]):
+        images = artwork.get(scene)
+        if not images:
+            raise ValueError(f"No artwork or explicit fallback for scene {scene}")
+        count = max(1, round((b-a) / (1000*seconds)))
+        edges = [a + round((b-a)*j/count) for j in range(count+1)]
+        for j in range(count):
+            shots.append((edges[j], edges[j+1], scene, images[j % len(images)], len(shots)))
+    return shots
+
