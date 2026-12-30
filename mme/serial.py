@@ -183,3 +183,24 @@ def dissolve(view, last_frame, elapsed, previous, current):
         import cv2
         cv2.addWeighted(last_frame, 1-amount, view, amount, 0, dst=view)
 
+
+def meter_window(values, center, radius=8):
+    return [values[i] if 0 <= i < len(values) else 0
+            for i in range(center-radius, center+radius+1)]
+
+
+def waveform(samples, rate, fps):
+    import numpy as np
+    if rate % fps:
+        raise ValueError("Use a sample rate divisible by the frame rate")
+    stride = rate // fps
+    frames = np.pad(samples, (0, (-len(samples)) % stride)).reshape(-1, stride)
+    return np.minimum(1, 3.2*np.sqrt((frames**2).mean(axis=1))).tolist()
+
+
+def draw_meter(canvas, values, index, color):
+    for i, amplitude in enumerate(meter_window(values, index, 11)):
+        x = 756+i*8
+        h = 1+round(15*amplitude)
+        canvas[389-h:389+h, x:x+4] = color
+

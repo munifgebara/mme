@@ -75,3 +75,8 @@ class SerialTests(unittest.TestCase):
         self.assertEqual(s.blend_weight(210, "a", "b"), .5)
         self.assertEqual(s.blend_weight(900, "a", "b"), 1)
 
+
+    def test_meter_guards(self):
+        self.assertEqual(s.meter_window([1, 2, 3], 0, 2), [0, 0, 1, 2, 3])
+        self.assertEqual(s.meter_window([1, 2, 3], 2, 1), [2, 3, 0])
+
