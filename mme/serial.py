@@ -125,3 +125,31 @@ def portrait_box(source, target, point, fraction):
 def portrait_for(speaker, portraits):
     return portraits.get(speaker) if speaker else None
 
+
+def gain_spans(rows, levels, rate):
+    for row in rows:
+        db = float(levels.get(row["voz"], 0))
+        if not -12 <= db <= 12:
+            raise ValueError("Unsafe gain")
+        yield (round(row["inicio_ms"]*rate/1000),
+               round(row["fim_ms"]*rate/1000), 10**(db/20))
+
+
+def mix_voice(samples, rows, levels, rate):
+    """Apply a constant trim per voice with 5 ms ramps at block edges."""
+    import numpy as np
+    for start, stop, gain in gain_spans(rows, levels, rate):
+        part = samples[start:stop]
+        n = min(len(part)//2, round(.005*rate))
+        if n:
+            fade = np.linspace(1, gain, n, dtype=np.float32)
+            part[:n] *= fade
+            part[-n:] *= fade[::-1]
+            part[n:-n] *= gain
+        else:
+            part *= gain
+    peak = max(float(samples.max()), -float(samples.min()))
+    if peak > .88:
+        samples *= .88/peak
+    return samples
+

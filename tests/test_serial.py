@@ -53,3 +53,12 @@ class SerialTests(unittest.TestCase):
         self.assertIsNone(s.portrait_for("missing", {"A": 1}))
         self.assertRaises(ValueError, s.portrait_box, (5, 5), (1, 1), (1.1, 0), .8)
 
+
+    def test_voice_levels(self):
+        row = dict(self.block(10, 100), voz="X")
+        a, b, gain = next(s.gain_spans([row], {"X": -6}, 44100))
+        self.assertEqual((a, b), (441, 4410))
+        self.assertAlmostEqual(gain, .501, places=3)
+        with self.assertRaises(ValueError):
+            next(s.gain_spans([row], {"X": 18}, 1000))
+
