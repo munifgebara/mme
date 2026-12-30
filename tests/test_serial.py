@@ -46,3 +46,10 @@ class SerialTests(unittest.TestCase):
         self.assertEqual((size, lines), (20, ["good day", "good day"]))
         self.assertRaises(ValueError, s.fit, "longword", 20, measure)
 
+
+    def test_frame(self):
+        self.assertEqual(s.portrait_box((800, 600), (2, 1), (1, 0), .5),
+                         (400, 0, 800, 200))
+        self.assertIsNone(s.portrait_for("missing", {"A": 1}))
+        self.assertRaises(ValueError, s.portrait_box, (5, 5), (1, 1), (1.1, 0), .8)
+

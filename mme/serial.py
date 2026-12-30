@@ -107,3 +107,21 @@ def fit(text, width, measure, largest=29, smallest=17):
             return size, best[1]
     raise ValueError(f"Caption is too wide: {text!r}")
 
+
+def portrait_box(source, target, point, fraction):
+    """Frame a portrait without stretching, shifting the crop at an edge."""
+    w, h = source
+    tw, th = target
+    x, y = point
+    if not (0 <= x <= 1 and 0 <= y <= 1 and 0 < fraction <= 1):
+        raise ValueError("Invalid portrait coordinates")
+    scale = min(w/tw, h/th)*fraction
+    cw, ch = max(1, round(tw*scale)), max(1, round(th*scale))
+    l = min(w-cw, max(0, round(x*w-cw/2)))
+    t = min(h-ch, max(0, round(y*h-ch/2)))
+    return l, t, l+cw, t+ch
+
+
+def portrait_for(speaker, portraits):
+    return portraits.get(speaker) if speaker else None
+
