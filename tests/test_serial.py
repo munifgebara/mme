@@ -15,3 +15,9 @@ class SerialTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.validate_blocks(rows[::-1], 6)
 
+
+    def test_speakers(self):
+        rows = [self.block(0, 10), self.block(11, 19, "B")]
+        cues = [(4, 8, "one"), (9, 17, "two"), (19, 20, "...")]
+        self.assertEqual([x[-1] for x in s.speakers(rows, cues)], ["A", "B", None])
+
