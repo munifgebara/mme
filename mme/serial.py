@@ -249,6 +249,7 @@ class Page:
         self.lettering = lru_cache(maxsize=8)(self._lettering)
         self.badge = lru_cache(maxsize=36)(self._badge)
         self.art = lru_cache(maxsize=8)(self._image)
+        self.head = lru_cache(maxsize=32)(self._head)
         self.base = np.full((540, 960, 3), INK, np.uint8)
         self.base[::5, ::5] = (48, 57, 69)
         self.base[12:414, 12:726] = PAPER
@@ -306,22 +307,16 @@ class Page:
                 pen.text((486, y), line, anchor="mm", font=self.font(size), fill=INK)
         return np.asarray(panel)
 
+    def _head(self, name):
+        key, point, area = self.portraits[name]
+        return still(self.art(key), (206, 223), point, area)
+
     def compose(self, view, cue, ms, values, index, detail):
-        import numpy as np
-        from PIL import Image
         frame = self.base.copy()
         frame[15:411, 15:723] = view
         name, text, talking = caption_state(cue, self.narrator)
         portrait = portrait_for(name, self.portraits) if talking else None
-        target = (206, 223)
-        if portrait:
-            key, point, area = portrait
-            pic = Image.fromarray(self.art(key))
-            crop = portrait_box(pic.size, target, point, area)
-            inset = pic.resize(target, Image.Resampling.BILINEAR, box=crop)
-        else:
-            inset = detail
-        frame[88:311, 739:945] = np.asarray(inset)
+        frame[88:311, 739:945] = self.head(name) if portrait else detail
         frame[317:364, 739:945] = self.badge(name, talking)
         frame[426:522, 12:948] = self.lettering(text, talking)
         if talking:
@@ -331,4 +326,33 @@ class Page:
         draw_opener(frame, self.card, ms, self.duration)
         frame[530:535, 12:12+progress_width(index, self.total, 936)] = GOLD
         return frame
+
+
+def connections(phase, points):
+    """Reveal correspondence lines in sequence on a split photo board."""
+    for i, (start, end) in enumerate(points):
+        u = ease(phase*len(points)-i)
+        if u:
+            yield start, tuple(round(x+(y-x)*u) for x, y in zip(start, end))
+
+
+def evidence(view, pair, phase, points):
+    import cv2
+    for offset, photo in zip((6, 362), pair):
+        view[8:388, offset:offset+340] = PAPER
+        view[16:355, offset+8:offset+332] = photo
+        cv2.rectangle(view, (offset+9, 365), (offset+65, 374), INK, -1)
+    for start, end in connections(phase*1.5, points):
+        cv2.line(view, start, end, INK, 5, cv2.LINE_AA)
+        cv2.line(view, start, end, GOLD, 2, cv2.LINE_AA)
+        for point in (start, end):
+            cv2.circle(view, point, 8, INK, -1, cv2.LINE_AA)
+            cv2.circle(view, point, 5, GOLD, -1, cv2.LINE_AA)
+
+
+def still(image, target, point, fraction):
+    import cv2
+    h, w = image.shape[:2]
+    x, y, r, b = portrait_box((w, h), target, point, fraction)
+    return cv2.resize(image[y:b, x:r], target, interpolation=cv2.INTER_AREA)
 

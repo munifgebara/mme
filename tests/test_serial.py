@@ -95,3 +95,10 @@ class SerialTests(unittest.TestCase):
         self.assertEqual(s.caption_state(None, "N"), ("N", "", False))
         self.assertFalse(s.caption_state((30, 60, "Once", "N"), "N")[2])
 
+
+    def test_photo_reveal(self):
+        points = [((0, 0), (10, 4)), ((2, 4), (30, 8))]
+        self.assertEqual(list(s.connections(0, points)), [])
+        self.assertEqual(list(s.connections(.25, points)), [((0, 0), (5, 2))])
+        self.assertEqual(list(s.connections(1, points)), points)
+
