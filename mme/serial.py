@@ -170,3 +170,16 @@ def draw_opener(canvas, card, ms, duration):
         area = canvas[y:y+card.shape[0], x:x+card.shape[1]]
         cv2.addWeighted(area, 1-alpha/255, card, alpha/255, 0, dst=area)
 
+
+def blend_weight(elapsed, previous, current, span=420):
+    if previous is None or previous == current or elapsed >= span:
+        return 1.0
+    return ease(elapsed/span)
+
+
+def dissolve(view, last_frame, elapsed, previous, current):
+    amount = blend_weight(elapsed, previous, current)
+    if amount < 1 and last_frame is not None:
+        import cv2
+        cv2.addWeighted(last_frame, 1-amount, view, amount, 0, dst=view)
+

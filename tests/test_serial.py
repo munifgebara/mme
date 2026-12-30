@@ -69,3 +69,9 @@ class SerialTests(unittest.TestCase):
         self.assertEqual(s.opener(4200, 6000), (0, 0))
         self.assertLess(s.opener(900, 1000)[0], 255)
 
+
+    def test_crossfade(self):
+        self.assertEqual(s.blend_weight(0, "a", "a"), 1)
+        self.assertEqual(s.blend_weight(210, "a", "b"), .5)
+        self.assertEqual(s.blend_weight(900, "a", "b"), 1)
+
