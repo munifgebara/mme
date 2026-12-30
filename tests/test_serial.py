@@ -39,3 +39,10 @@ class SerialTests(unittest.TestCase):
             self.assertAlmostEqual(s.camera(*args, 1-t, True)[0], scale)
         self.assertNotEqual(s.camera(*args, .5)[1] % 1, 0)
 
+
+    def test_caption_fit(self):
+        measure = lambda t, h: len(t)*h
+        size, lines = s.fit("good day good day", 160, measure)
+        self.assertEqual((size, lines), (20, ["good day", "good day"]))
+        self.assertRaises(ValueError, s.fit, "longword", 20, measure)
+

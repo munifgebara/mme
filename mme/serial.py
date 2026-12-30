@@ -80,3 +80,30 @@ def camera(src, dst, focus, phase, reverse=False, zoom=.105):
     scale = min(w/dw, h/dh) / (1 + zoom*progress)
     return scale, (w-dw*scale)*focus[0], (h-dh*scale)*focus[1]
 
+
+def fit(text, width, measure, largest=29, smallest=17):
+    """Choose the largest readable font, then the most balanced line break."""
+    words = text.split()
+    if not words:
+        raise ValueError("Empty cue")
+    for size in range(largest, smallest-1, -1):
+        line = " ".join(words)
+        if measure(line, size) <= width:
+            return size, [line]
+        # Advance to the first split near the middle in measured pixels.
+        lo, hi = 1, len(words)-1
+        best = None
+        while lo <= hi:
+            mid = (lo+hi)//2
+            lines = [" ".join(words[:mid]), " ".join(words[mid:])]
+            left, right = [measure(x, size) for x in lines]
+            if max(left, right) <= width:
+                best = min(best or (width+1, []), (abs(left-right), lines))
+            if left < right:
+                lo = mid+1
+            else:
+                hi = mid-1
+        if best:
+            return size, best[1]
+    raise ValueError(f"Caption is too wide: {text!r}")
+
