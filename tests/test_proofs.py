@@ -1,9 +1,16 @@
 import unittest
 
-from mme.proofs import project_anchors
+from mme.proofs import project_anchors, scene_samples
 
 
 class ProofTests(unittest.TestCase):
+    def test_midpoints_and_short_scenes(self):
+        chapters = [dict(start_time="0", end_time="2.000"),
+                    dict(start_time="2", end_time="2.001")]
+        self.assertEqual(list(scene_samples(chapters)), [("01  /  00:01", 1000), ("02  /  00:02", 2000)])
+        self.assertRaises(ValueError, list, scene_samples(chapters, 1))
+        self.assertRaises(ValueError, list, scene_samples([]))
+
     def test_middle_and_cropped(self):
         faces = {"a": (.5, .5), "b": (.01, .5)}
         self.assertEqual(project_anchors(faces, 2), {"a": (640, 360)})

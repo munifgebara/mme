@@ -1,5 +1,38 @@
 """Proof speaker anchors on the center-cropped artwork used by the classic layout."""
 from pathlib import Path
+import json
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+def scene_samples(chapters, fraction=.5):
+    """Pick a time strictly before each scene ends."""
+    if not chapters or not 0 <= fraction < 1:
+        raise ValueError("Invalid chapters or sampling position")
+    for i, chapter in enumerate(chapters, 1):
+        a = round(1000*float(chapter["start_time"]))
+        b = round(1000*float(chapter["end_time"]))
+        if a < 0 or a >= b:
+            raise ValueError(f"Bad scene interval at {i}")
+        ms = min(b-1, a+round(fraction*(b-a)))
+        yield f"{i:02}  /  {ms//60000:02}:{ms//1000%60:02}", ms
+
+
+def scene_sheet(movie, output, columns=3, fraction=.5):
+    """Review chapter coverage in one image. Pillow is only needed for the sheet."""
+    path = str(Path(movie).resolve())
+    raw = subprocess.check_output(["ffprobe", "-v", "error", "-show_chapters",
+                                   "-of", "json", path])
+    samples = scene_samples(json.loads(raw)["chapters"], fraction)
+    with TemporaryDirectory() as tmp:
+        panels = []
+        for i, (label, ms) in enumerate(samples):
+            image = Path(tmp)/f"{i}.png"
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{ms/1000:.3f}",
+                            "-threads", "2", "-i", path, "-vf", "scale=384:216",
+                            "-frames:v", "1", str(image)], check=True)
+            panels.append((label, image, {}))
+        proof_sheet(panels, output, columns)
 
 
 def project_anchors(anchors, zoom=1, focus=(.5, .5), size=(1280, 720)):
