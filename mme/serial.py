@@ -64,3 +64,19 @@ def shot_list(rows, duration, artwork, seconds=10):
             shots.append((edges[j], edges[j+1], scene, images[j % len(images)], len(shots)))
     return shots
 
+
+def ease(t):
+    t = min(1.0, max(0.0, t))
+    return t*t*(3-2*t)
+
+
+def camera(src, dst, focus, phase, reverse=False, zoom=.105):
+    """Inverse affine transform, keeping the focus fixed during a push-in."""
+    w, h = src
+    dw, dh = dst
+    if not all(0 <= v <= 1 for v in focus) or zoom < 0:
+        raise ValueError("Invalid camera")
+    progress = ease(1-phase if reverse else phase)
+    scale = min(w/dw, h/dh) / (1 + zoom*progress)
+    return scale, (w-dw*scale)*focus[0], (h-dh*scale)*focus[1]
+

@@ -29,3 +29,13 @@ class SerialTests(unittest.TestCase):
         self.assertEqual([r[0] for r in shots], [0, 12000, 24000])
         self.assertRaises(ValueError, s.shot_list, rows, 31000, {1: ["a"]})
 
+
+    def test_continuous_camera(self):
+        args = (1920, 1080), (960, 540), (.25, .6)
+        for t in (0, .2, .5, .99, 1):
+            scale, x, y = s.camera(*args, t)
+            self.assertAlmostEqual(x+240*scale, 480)
+            self.assertAlmostEqual(y+324*scale, 648)
+            self.assertAlmostEqual(s.camera(*args, 1-t, True)[0], scale)
+        self.assertNotEqual(s.camera(*args, .5)[1] % 1, 0)
+
