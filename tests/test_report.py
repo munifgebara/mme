@@ -5,10 +5,21 @@ import unittest
 from unittest.mock import patch
 
 from mme.report import technical_report
+from mme.sync import decode_check
 from mme.timeline import Timeline, Shot
 
 
 class ReportTests(unittest.TestCase):
+    @patch("mme.sync.subprocess.run")
+    def test_strict_decode(self, run):
+        for expected in [False, True]:
+            decode_check(Path("example.mp4"), audio=expected)
+            args = run.call_args.args[0]
+            self.assertTrue(run.call_args.kwargs["check"])
+            self.assertIn("-xerror", args)
+            self.assertIn("0:v:0", args)
+            self.assertEqual("0:a:0" in args, expected)
+
     @patch("mme.report.verify_mp4", return_value=.001)
     @patch("mme.report.subprocess.check_output")
     def test_summary_excludes_private_data(self, probe, verify):

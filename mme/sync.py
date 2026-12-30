@@ -76,6 +76,15 @@ def mix_audio(tracks: list[tuple[Path, float]], output: Path) -> float:
     return peak
 
 
+def decode_check(path: Path, *, audio=True) -> None:
+    """Decode all expected media streams, failing on a corrupt packet or missing track."""
+    maps = ["-map", "0:v:0"]
+    if audio:
+        maps += ["-map", "0:a:0"]
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-threads", "2",
+                    "-i", str(Path(path).resolve()), *maps, "-f", "null", "-"], check=True)
+
+
 def verify_mp4(path: Path, timeline) -> float:
     """Confere cada quadro e legenda e os limites do áudio. Retorna erro máximo em ms."""
     def probe(*args):

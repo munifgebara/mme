@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .render import render
 from .timeline import load
-from .sync import verify_mp4
+from .sync import decode_check, verify_mp4
 
 
 def main() -> None:
@@ -16,17 +16,24 @@ def main() -> None:
     parser.add_argument("-o", "--output", type=Path, help="produzir MP4 após validar")
     parser.add_argument("--verify", type=Path, help="conferir MP4 existente com FFprobe")
     parser.add_argument("--json", action="store_true", help="Print a machine-readable verification report")
+    parser.add_argument("--decode", action="store_true", help="Also decode the full video and expected audio")
     parser.add_argument("-j", "--jobs", type=int, default=2, choices=range(1, 9))
     args = parser.parse_args()
     if args.output and args.verify:
         parser.error("Use --verify ou --output separadamente")
     if args.json and not args.verify:
         parser.error("--json requires --verify")
+    if args.decode and not args.verify:
+        parser.error("--decode requires --verify")
     try:
         timeline = load(args.script)
+        if args.decode:
+            decode_check(args.verify, audio=timeline.audio is not None)
         if args.json:
             from .report import technical_report
-            print(json.dumps(technical_report(args.verify, timeline), allow_nan=False))
+            report = technical_report(args.verify, timeline)
+            report["decoded"] = args.decode
+            print(json.dumps(report, allow_nan=False))
             return
         print(f"{len(timeline.shots)} planos | {timeline.frames} quadros | "
               f"{timeline.frames / timeline.fps:.3f} s")

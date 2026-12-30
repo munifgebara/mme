@@ -18,6 +18,8 @@ Build the usual shots with `Panel`, then write `classic_script(shots, audio, sub
 
 Use `python -m mme episode.json --verify out/episode.mp4 --json` for a technical report with dimensions, codec, frame and scene counts, timing drift and measured audio levels. This emits no local paths or dialogue.
 
+Before delivery, add `--decode` to `--verify` to decode every video frame and the expected audio. This catches damaged packets even when stream metadata looks correct.
+
 ## Render a four-second demo
 
 Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.

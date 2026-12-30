@@ -14,6 +14,8 @@ Monte os planos com `Panel` e salve o resultado de `classic_script(shots, audio,
 
 Use `python -m mme episodio.json --verify out/episodio.mp4 --json` para obter um relatório com dimensões, codec, total de quadros e cenas, desvio de tempo e níveis de áudio. Ele omite os caminhos locais e as falas.
 
+Antes da entrega, adicione `--decode` ao comando com `--verify` para decodificar todos os quadros e o áudio esperado. A verificação detecta pacotes danificados mesmo quando os metadados parecem corretos.
+
 ## Erros e acertos · amostra de 15 segundos
 
 [Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
