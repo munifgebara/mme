@@ -153,3 +153,20 @@ def mix_voice(samples, rows, levels, rate):
         samples *= .88/peak
     return samples
 
+
+def opener(ms, duration, hold=4200):
+    """Return card opacity and slide distance in design pixels."""
+    stop = min(hold, duration)
+    if not 0 <= ms < stop:
+        return 0, 0
+    return round(255*ease((stop-ms)/400)), round(36*(1-ease(ms/500)))
+
+
+def draw_opener(canvas, card, ms, duration):
+    alpha, shift = opener(ms, duration)
+    if alpha:
+        import cv2
+        x, y = 30, 252+shift
+        area = canvas[y:y+card.shape[0], x:x+card.shape[1]]
+        cv2.addWeighted(area, 1-alpha/255, card, alpha/255, 0, dst=area)
+

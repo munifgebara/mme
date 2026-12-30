@@ -62,3 +62,10 @@ class SerialTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             next(s.gain_spans([row], {"X": 18}, 1000))
 
+
+    def test_opener(self):
+        self.assertEqual(s.opener(0, 6000), (255, 36))
+        self.assertEqual(s.opener(900, 6000), (255, 0))
+        self.assertEqual(s.opener(4200, 6000), (0, 0))
+        self.assertLess(s.opener(900, 1000)[0], 255)
+
