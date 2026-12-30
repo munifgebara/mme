@@ -80,3 +80,11 @@ class SerialTests(unittest.TestCase):
         self.assertEqual(s.meter_window([1, 2, 3], 0, 2), [0, 0, 1, 2, 3])
         self.assertEqual(s.meter_window([1, 2, 3], 2, 1), [2, 3, 0])
 
+
+    def test_navigation(self):
+        meta = s.markers([(0, 4, 1), (4, 8, 1), (8, 12, 2)])
+        self.assertEqual(meta.count("[CHAPTER]"), 2)
+        self.assertIn("START=0\nEND=8", meta)
+        self.assertIn("START=8\nEND=12", meta)
+        self.assertEqual(s.progress_width(9, 10, 240), 240)
+

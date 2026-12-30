@@ -204,3 +204,18 @@ def draw_meter(canvas, values, index, color):
         h = 1+round(15*amplitude)
         canvas[389-h:389+h, x:x+4] = color
 
+
+def markers(shots, title="Scene"):
+    boundaries = {}
+    for start, end, number, *_ in shots:
+        boundaries.setdefault(number, [start, end])[1] = end
+    lines = [";FFMETADATA1"]
+    for scene, (a, b) in boundaries.items():
+        lines.extend(["[CHAPTER]", "TIMEBASE=1/1000", f"START={a}",
+                      f"END={b}", f"title={title} {scene:02d}"])
+    return "\n".join(lines)+"\n"
+
+
+def progress_width(index, total, width):
+    return min(width, round((index+1)*width/total))
+
