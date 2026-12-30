@@ -141,7 +141,9 @@ Guarde roteiros privados, arte, áudio e cenas em `local/`, ignorado pelo Git. U
 
 Use `python -m mme examples/demo.json --preview -o out/previa.mp4` para gerar uma cópia em 640 × 360 mantendo os cortes, os quadros e o áudio. A linha de comando testa o NVENC com dois quadros. Use `--encoder libx264` para forçar a CPU ou `--encoder h264_nvenc` para exigir uma GPU compatível. A aceleração se aplica à codificação.
 
-Execute `python -m examples.benchmark` na raiz do repositório. Cada execução começa com cache vazio e um único processo de codificação. O relatório mostra tempo, maior pico de memória de um processo FFmpeg em KiB quando disponível, tamanho em bytes e desvio de tempo. O teste inclui NVENC quando disponível.
+Execute `python -m examples.benchmark` após criar a imagem de demonstração acima. Para medir um roteiro local, execute `python -m examples.benchmark local/script.json --shots 6 --cache`. Omita `--shots` para usar o roteiro inteiro. O teste corta as legendas no último quadro selecionado e usa arquivos temporários.
+
+Cada combinação de resolução e codificador começa com cache vazio e um único processo de codificação por vez. Com `--cache`, o teste repete a montagem sem alterações e depois acrescenta uma legenda temporária em um plano central. Cada linha JSON informa quantos segmentos foram gerados, tempo em segundos, maior pico de memória de um processo FFmpeg em KiB quando disponível, tamanho em bytes e desvio de sincronismo. O tempo inclui a montagem e a inicialização do codificador. A verificação fica fora da medição. O teste inclui NVENC apenas quando a GPU consegue codificar quadros de teste.
 
 ## Volume das falas
 

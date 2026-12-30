@@ -141,7 +141,9 @@ Keep private scripts, illustrations and recordings under `local/`, which Git ign
 
 Run `python -m mme examples/demo.json --preview -o out/preview.mp4` for a 640 × 360 copy with the original frame count, cuts and audio. The CLI probes NVENC by encoding two frames. Use `--encoder libx264` to force CPU encoding or `--encoder h264_nvenc` to require compatible hardware and drivers. Only encoding is accelerated. The Python render function defaults to libx264.
 
-Run `python -m examples.benchmark` from the repository root. Each pass uses a fresh cache and one worker. The report includes elapsed seconds, the largest individual FFmpeg peak RSS (KiB where available), output bytes and timing drift. Compare with NVENC on supported hosts.
+Run `python -m examples.benchmark` after creating the demo chart above. To measure a local script, run `python -m examples.benchmark local/script.json --shots 6 --cache`. Omit `--shots` for the whole script. The benchmark clips subtitles at the last selected frame and uses temporary files.
+
+Each resolution and encoder starts with an empty cache and one worker. With `--cache`, the benchmark repeats the render unchanged, then adds a temporary caption to one middle shot. Each JSON line reports new segments, elapsed seconds, peak RSS for the largest FFmpeg process (KiB when available), output bytes and timing drift. Timing includes assembly and encoder startup but excludes verification. NVENC is included only when a real encoding probe succeeds.
 
 ## Dialogue levels
 
