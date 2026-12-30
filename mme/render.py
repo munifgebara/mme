@@ -4,6 +4,7 @@ import hashlib
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -84,6 +85,10 @@ def select_encoder(requested: str) -> str:
         return "h264_nvenc"
     if requested != "auto":
         raise RuntimeError(probe.stderr.decode(errors="replace")[:500])
+    reason = probe.stderr.decode(errors="replace").strip().splitlines()
+    message = reason[0][:240] if reason else f"FFmpeg exited with {probe.returncode}"
+    message = re.sub(r"^\[[^]]+\]\s*", "", message)
+    print(f"NVENC unavailable, using libx264 (CPU). {message}", file=sys.stderr)
     return "libx264"
 
 

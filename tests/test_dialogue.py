@@ -18,7 +18,13 @@ class EncoderTest(unittest.TestCase):
         run.assert_not_called()
         run.return_value.returncode = 1
         run.return_value.stderr = b"incompatible driver"
-        self.assertEqual(select_encoder("auto"), "libx264")
+        import io
+        from contextlib import redirect_stderr
+        errors = io.StringIO()
+        with redirect_stderr(errors):
+            self.assertEqual(select_encoder("auto"), "libx264")
+        self.assertIn("CPU", errors.getvalue())
+        self.assertIn("incompatible driver", errors.getvalue())
         with self.assertRaisesRegex(RuntimeError, "driver"):
             select_encoder("h264_nvenc")
         run.return_value.returncode = 0
