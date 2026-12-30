@@ -20,6 +20,20 @@ Use `python -m mme episode.json --verify out/episode.mp4 --json` for a technical
 
 Before delivery, add `--decode` to `--verify` to decode every video frame and the expected audio. This catches damaged packets even when stream metadata looks correct.
 
+### Deliver a local series
+
+Keep the approved MP4 files and playlist in one directory. Supply the intended order explicitly and use a new name for each export.
+
+```python
+from mme.collection import checksums, playlist
+
+rows = [("out/01.mp4", "01 · Opening", 12000), ("out/02.mp4", "02 · Return", 15420)]
+playlist(rows, "out/episodes.m3u8")
+checksums([row[0] for row in rows], "out/SHA256SUMS")
+```
+
+Durations are in milliseconds. Use `sha256sum -c SHA256SUMS` inside the copied folder to verify file integrity.
+
 ## Render a four-second demo
 
 Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.

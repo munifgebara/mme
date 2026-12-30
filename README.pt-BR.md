@@ -16,6 +16,20 @@ Use `python -m mme episodio.json --verify out/episodio.mp4 --json` para obter um
 
 Antes da entrega, adicione `--decode` ao comando com `--verify` para decodificar todos os quadros e o áudio esperado. A verificação detecta pacotes danificados mesmo quando os metadados parecem corretos.
 
+### Entregar uma série local
+
+Mantenha os MP4 aprovados e a lista de reprodução na mesma pasta. Informe os episódios na ordem desejada e use um nome novo para cada exportação.
+
+```python
+from mme.collection import checksums, playlist
+
+itens = [("out/01.mp4", "01 · Abertura", 12000), ("out/02.mp4", "02 · Volta", 15420)]
+playlist(itens, "out/episodios.m3u8")
+checksums([item[0] for item in itens], "out/SHA256SUMS")
+```
+
+As durações são em milissegundos. Para conferir a integridade após a cópia, execute `sha256sum -c SHA256SUMS` na pasta copiada.
+
 ## Erros e acertos · amostra de 15 segundos
 
 [Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)
