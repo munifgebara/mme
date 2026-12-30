@@ -102,3 +102,63 @@ class SerialTests(unittest.TestCase):
         self.assertEqual(list(s.connections(.25, points)), [((0, 0), (5, 2))])
         self.assertEqual(list(s.connections(1, points)), points)
 
+
+    def test_batch_clock_and_inputs(self):
+        import tempfile
+        from pathlib import Path
+        self.assertEqual(s.frame_count(1000, 12), 12)
+        self.assertRaises(ValueError, s.frame_count, 1000, 17)
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/"art"
+            src.write_bytes(b"before")
+            key = s.signature([src], {"fps": 12})
+            self.assertNotEqual(key, s.signature([src], {"fps": 15}))
+            src.write_bytes(b"after")
+            self.assertNotEqual(key, s.signature([src], {"fps": 12}))
+
+
+
+    def test_round_trip_and_resume(self):
+        import json
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+        from importlib.util import find_spec
+        from pathlib import Path
+        from unittest.mock import patch
+        from mme.sync import write_srt
+
+        if any(find_spec(lib) is None for lib in ("cv2", "PIL", "numpy")):
+            self.skipTest("Install the serial extra for the render test")
+        if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+            self.skipTest("FFmpeg and FFprobe required")
+        fonts = [os.getenv("MME_FONT", ""),
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"]
+        font = next((f for f in fonts if Path(f).is_file()), None)
+        if not font:
+            self.skipTest("Set MME_FONT to a TrueType font")
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root/"C01"
+            folder.mkdir()
+            image = root/"panel.png"
+            Image.new("RGB", (800, 450), "#349fcb").save(image)
+            rows = [dict(self.block(0, 900), voz="A"), dict(self.block(1000, 2000, "B", 2), voz="B")]
+            (folder/"fonte.json").write_text(json.dumps({"duracao_ms": 2000}))
+            (folder/"linha_do_tempo.json").write_text(json.dumps({"blocos": rows}))
+            write_srt(folder/"legendas.srt", [(0, 900, "One"), (1000, 2000, "Two")])
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "anullsrc=r=44100:cl=mono", "-t", "2", str(folder/"C01.mp3")],
+                           check=True)
+            params = dict(folder=folder, output=root/"comic.mp4", images={"x": image},
+                          artwork={1: ["x"], 2: ["x"]}, portraits={"B": ("x", (.5, .5), .7)},
+                          font=font, levels={"B": -2}, title="Example", number=1, narrator="A")
+            record = s.encode(**params)
+            self.assertEqual((record["frames"], record["scenes"], record["cues"]), (24, 2, 2))
+            with patch("subprocess.Popen", side_effect=AssertionError("Unexpected rerender")):
+                self.assertEqual(record, s.encode(**params))
+            with self.assertRaises(FileExistsError):
+                s.encode(**dict(params, title="Another title"))

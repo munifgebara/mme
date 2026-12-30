@@ -356,3 +356,153 @@ def still(image, target, point, fraction):
     x, y, r, b = portrait_box((w, h), target, point, fraction)
     return cv2.resize(image[y:b, x:r], target, interpolation=cv2.INTER_AREA)
 
+
+def frame_count(duration, fps):
+    if fps <= 0 or 44100 % fps:
+        raise ValueError("Frame rate must divide 44100")
+    return max(1, round(duration*fps/1000))
+
+
+def frames(page, shots, cues, values, fps, focus, boards):
+    """Sample each shot on the same clock as the audio and caption tracks."""
+    import cv2
+    import numpy as np
+    cursor = 0
+    last = prev = None
+    target = (708, 396)
+    for start, stop, scene, key, seq in shots:
+        art = page.art(key)
+        paths = focus.get(key, [(.5, .42), (.3, .46), (.7, .45)])
+        point = paths[seq % len(paths)]
+        other = paths[(seq+1) % len(paths)]
+        detail = still(art, (206, 223), other, .62)
+        board = boards.get(scene) if seq % 3 == 1 else None
+        if board:
+            pair = [still(page.art(k), (324, 339), p, .83) for k, p in board["photos"]]
+        for i in range(round(start*fps/1000), round(stop*fps/1000)):
+            ms = i*1000/fps
+            while cursor < len(cues) and cues[cursor][1] <= ms:
+                cursor += 1
+            cue = cues[cursor] if cursor < len(cues) and cues[cursor][0] <= ms else None
+            phase = (ms-start)/(stop-start)
+            if board:
+                view = np.full((396, 708, 3), INK, np.uint8)
+                evidence(view, pair, phase, board["points"])
+            else:
+                h, w = art.shape[:2]
+                z, x, y = camera((w, h), target, point, phase, seq % 2, .115)
+                factor = (1, .77, .87, .68)[seq % 4]
+                x += (1-factor)*z*target[0]*point[0]
+                y += (1-factor)*z*target[1]*point[1]
+                matrix = np.float32([[z*factor, 0, x], [0, z*factor, y]])
+                view = cv2.warpAffine(art, matrix, target,
+                                      flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                                      borderMode=cv2.BORDER_REPLICATE)
+            dissolve(view, last, ms-start, prev, seq)
+            yield page.compose(view, cue, ms, values, i, detail)
+            if i+1 == round(stop*fps/1000):
+                last, prev = view, seq
+
+
+def signature(paths, settings):
+    import hashlib
+    h = hashlib.sha256(json.dumps(settings, sort_keys=True).encode())
+    for path in paths:
+        with Path(path).open("rb") as f:
+            while chunk := f.read(1024*1024):
+                h.update(len(chunk).to_bytes(4, "big"))
+                h.update(chunk)
+    return h.hexdigest()
+
+
+def encode(folder, output, images, artwork, portraits, font, levels, *,
+           number, title, focus=None, boards=None, narrator="NARRADOR",
+           fps=12, scene_title="Cena", preview=None, notify=None):
+    """Encode a chapter with optional frame previews and a validated resume marker."""
+    import cv2
+    import numpy as np
+    import subprocess
+    from tempfile import TemporaryDirectory
+    from types import SimpleNamespace
+    from .sync import read_srt, verify_mp4
+
+    cv2.setNumThreads(1)
+    output = Path(output)
+    folder = Path(folder)
+    output.parent.mkdir(exist_ok=True, parents=True)
+    audio = folder / (folder.name+".mp3")
+    subtitles = folder / "legendas.srt"
+    rows, duration = chapter(folder)
+    total = frame_count(duration, fps)
+    shots = shot_list(rows, duration, artwork)
+    cues = list(speakers(rows, read_srt(subtitles)))
+    keys = sorted({s[3] for s in shots} | {r[0] for r in portraits.values()} |
+                  {k for b in (boards or {}).values() for k, _ in b["photos"]})
+    paths = [__file__, audio, subtitles, font, folder/"linha_do_tempo.json",
+             folder/"fonte.json", *(images[k] for k in keys)]
+    token = signature(paths, [number, title, levels, artwork, portraits, focus,
+                              boards, narrator, fps, scene_title])
+    marker = output.with_suffix(".verified.json")
+    if marker.is_file() and output.is_file():
+        record = json.loads(marker.read_bytes())
+        if record["signature"] == token and record["size"] == output.stat().st_size:
+            return record
+    page = Page(number, title, font, narrator, images, portraits, total, duration)
+    with TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        pcm = tmp/"voice.f32"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(audio),
+                        "-ac", "1", "-ar", "44100", "-f", "f32le", str(pcm)], check=True)
+        samples = np.memmap(pcm, dtype="<f4", mode="r+")
+        if abs(len(samples)/44.1-duration) > 50:
+            raise ValueError("Audio and script lengths differ")
+        mix_voice(samples, rows, levels, 44100)
+        values = waveform(samples, 44100, fps)
+        samples.flush()
+        del samples
+        meta = tmp/"scenes.txt"
+        meta.write_text(markers(shots, scene_title), encoding="utf-8")
+        movie = tmp/"chapter.mp4"
+        args = ["ffmpeg", "-nostdin", "-v", "error", "-f", "rawvideo", "-pix_fmt",
+                "yuv420p", "-s", "960x540", "-r", str(fps), "-i", "pipe:0",
+                "-f", "f32le", "-ar", "44100", "-ac", "1", "-i", str(pcm),
+                "-i", str(subtitles), "-f", "ffmetadata", "-i", str(meta),
+                "-map", "0:v", "-map", "1:a", "-map", "2:s", "-map_chapters", "3",
+                "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast",
+                "-crf", "21", "-g", str(3*fps), "-c:a", "aac", "-b:a", "112k",
+                "-c:s", "mov_text", "-metadata:s:s:0", "language=por",
+                "-disposition:s:0", "0", "-metadata", "title="+title,
+                "-movflags", "+faststart", str(movie)]
+        with subprocess.Popen(args, stdin=subprocess.PIPE) as proc:
+            stream = frames(page, shots, cues, values, fps, focus or {}, boards or {})
+            for index, rgb in enumerate(stream):
+                if preview:
+                    preview(index, rgb, fps)
+                proc.stdin.write(cv2.cvtColor(rgb, cv2.COLOR_RGB2YUV_I420))
+                if notify and index % (fps*60) == 0:
+                    notify(index, total)
+            proc.stdin.close()
+            if proc.wait():
+                raise RuntimeError("Encoder failed")
+        timeline = SimpleNamespace(frames=total, fps=fps, audio=audio, subtitles=subtitles,
+                                   subtitle_offset_ms=0)
+        error = verify_mp4(movie, timeline)
+        chapters = json.loads(subprocess.check_output(
+            ["ffprobe", "-v", "error", "-show_chapters", "-of", "json", str(movie)]
+        ))["chapters"]
+        if len(chapters) != len({s[2] for s in shots}):
+            raise ValueError("Scene marker count mismatch")
+        if output.exists():
+            raise FileExistsError(f"Choose a new destination for changed inputs: {output}")
+        import shutil
+        part = output.with_suffix(".part")
+        shutil.copyfile(movie, part)
+        if part.stat().st_size != movie.stat().st_size:
+            raise OSError("Truncated output")
+        part.replace(output)
+        record = dict(signature=token, size=output.stat().st_size, frames=total, fps=fps,
+                      scenes=len(chapters), cues=len(cues), duration_ms=duration,
+                      worst_sync_ms=round(error, 4))
+        marker.write_text(json.dumps(record), encoding="utf-8")
+        return record
+

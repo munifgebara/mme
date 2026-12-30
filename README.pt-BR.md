@@ -4,6 +4,8 @@
 
 Motor de animação limitada para quadrinhos narrados. Um roteiro JSON define cortes em milissegundos, enquadramentos e camadas gráficas. Python organiza os planos. FFmpeg processa as imagens, codifica cada trecho e monta o episódio com uma única faixa de narração.
 
+[Gere uma série a partir do áudio sincronizado](docs/serial.pt-BR.md) com o renderizador opcional em Python. Ele inclui retratos, legendas no quadro e navegação por cena.
+
 ## Erros e acertos · amostra de 15 segundos
 
 [Assistir ao trecho do capítulo 1 com áudio (MP4, 733 KiB)](https://raw.githubusercontent.com/munifgebara/mme/main/docs/amostra.mp4)

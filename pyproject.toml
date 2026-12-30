@@ -10,6 +10,9 @@ requires-python = ">=3.11"
 readme = "README.md"
 dependencies = []
 
+[project.optional-dependencies]
+serial = ["numpy>=1.24", "Pillow>=9.2", "opencv-python-headless>=4.7"]
+
 [project.scripts]
 mme = "mme.__main__:main"
 

@@ -8,6 +8,8 @@ Turn illustrated panels and a recorded narration into a motion comic. Set the cu
 
 In *Erros e acertos*, Zero takes his hand off the mouse. Dots begin to appear on a map of Maringá. This excerpt from *O Mistério da Rua Monlevade* by Munif Gebara Junior uses an opening sequence created in C# and imported into the Python engine. Only the sample is public.
 
+[Render a series from aligned audio](docs/serial.md) with the optional Python renderer. It adds speaker portraits, in-frame captions and scene navigation.
+
 ## Render a four-second demo
 
 Run these commands from the repository root with Python 3.11 or later, FFmpeg with libx264 and libass, and FFprobe on your PATH. The engine uses the Python standard library and runs without an API key.
