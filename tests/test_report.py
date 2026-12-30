@@ -5,11 +5,19 @@ import unittest
 from unittest.mock import patch
 
 from mme.report import technical_report
-from mme.sync import decode_check
+from mme.sync import check_caption_text, decode_check
 from mme.timeline import Timeline, Shot
 
 
 class ReportTests(unittest.TestCase):
+    def test_caption_round_trip(self):
+        reference = [(0, 1000, "Café da manhã")]
+        check_caption_text(reference, [(0, 1000, "Cafe\u0301\nda manhã")])
+        self.assertRaises(ValueError, check_caption_text, reference, [])
+        with self.assertRaisesRegex(ValueError, "cue 1") as ctx:
+            check_caption_text(reference, [(0, 1000, "Cafe da manhã")])
+        self.assertNotIn("Café", str(ctx.exception))
+
     @patch("mme.sync.subprocess.run")
     def test_strict_decode(self, run):
         for expected in [False, True]:

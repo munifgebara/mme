@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .render import render
 from .timeline import load
-from .sync import decode_check, verify_mp4
+from .sync import decode_check, verify_caption_text, verify_mp4
 
 
 def main() -> None:
@@ -29,6 +29,8 @@ def main() -> None:
         timeline = load(args.script)
         if args.decode:
             decode_check(args.verify, audio=timeline.audio is not None)
+            if timeline.subtitles:
+                verify_caption_text(args.verify, timeline.subtitles)
         if args.json:
             from .report import technical_report
             report = technical_report(args.verify, timeline)

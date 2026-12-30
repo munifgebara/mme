@@ -4,6 +4,7 @@ import json
 import math
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -74,6 +75,23 @@ def mix_audio(tracks: list[tuple[Path, float]], output: Path) -> float:
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-i", str(mix),
                         "-c:a", "pcm_s16le", str(output.resolve())], check=True)
     return peak
+
+
+def check_caption_text(expected, actual):
+    """Compare visible words without depending on line wraps or Unicode composition."""
+    if len(expected) != len(actual):
+        raise ValueError("Subtitle count mismatch")
+    for i, (src, dst) in enumerate(zip(expected, actual), 1):
+        if unicodedata.normalize("NFC", src[2]).split() != unicodedata.normalize("NFC", dst[2]).split():
+            raise ValueError(f"Subtitle text mismatch at cue {i}")
+
+
+def verify_caption_text(movie, source):
+    with TemporaryDirectory() as tmp:
+        extracted = Path(tmp)/"captions.srt"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(Path(movie).resolve()),
+                        "-map", "0:s:0", "-f", "srt", str(extracted)], check=True)
+        check_caption_text(read_srt(Path(source)), read_srt(extracted))
 
 
 def decode_check(path: Path, *, audio=True) -> None:
