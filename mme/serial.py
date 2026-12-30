@@ -219,3 +219,116 @@ def markers(shots, title="Scene"):
 def progress_width(index, total, width):
     return min(width, round((index+1)*width/total))
 
+
+# RGB artwork stays in a single working color space until the encoder.
+INK = (17, 26, 38)
+GOLD = (255, 195, 59)
+PAPER = (255, 244, 215)
+MINT = (104, 221, 202)
+
+
+def caption_state(cue, narrator):
+    if cue is None:
+        return narrator, "", False
+    _, _, text, name = cue
+    return name or narrator, text, bool(name and name != narrator)
+
+
+class Page:
+    """960x540 page with an independent, speaker-bound inset and a lettering rail."""
+
+    def __init__(self, number, title, font, narrator, images, portraits, total, duration):
+        import numpy as np
+        from PIL import Image, ImageDraw, ImageFont
+        from functools import lru_cache
+
+        self.total, self.duration = total, duration
+        self.narrator, self.title = narrator, title
+        self.images, self.portraits = images, portraits
+        self.font = lru_cache(maxsize=42)(lambda size: ImageFont.truetype(str(font), size))
+        self.lettering = lru_cache(maxsize=8)(self._lettering)
+        self.badge = lru_cache(maxsize=36)(self._badge)
+        self.art = lru_cache(maxsize=8)(self._image)
+        self.base = np.full((540, 960, 3), INK, np.uint8)
+        self.base[::5, ::5] = (48, 57, 69)
+        self.base[12:414, 12:726] = PAPER
+        self.base[12:414, 736:948] = PAPER
+        self.base[15:411, 739:945] = INK
+        header = Image.new("RGB", (206, 67), GOLD)
+        pen = ImageDraw.Draw(header)
+        pen.text((10, 4), f"VOL. 01    /    {number:02d}", font=self.font(16), fill=INK)
+        pen.text((9, 25), "MONLEVADE", font=self.font(26), fill=INK)
+        self.base[15:82, 739:945] = header
+        card = Image.new("RGB", (636, 118), INK)
+        pen = ImageDraw.Draw(card)
+        pen.rectangle((0, 0, 8, 118), fill=GOLD)
+        pen.text((26, 12), f"CAPÍTULO  {number:02d}", font=self.font(20), fill=GOLD)
+        label = title.upper()
+        size = next(i for i in range(44, 9, -1) if self.width(label, i) <= 590)
+        pen.text((24, 49), label, font=self.font(size), fill=PAPER)
+        self.card = np.asarray(card)
+
+    def width(self, text, size):
+        return self.font(size).getlength(text)
+
+    def _image(self, key):
+        import numpy as np
+        from PIL import Image, ImageOps
+        with Image.open(self.images[key]) as image:
+            return np.array(ImageOps.exif_transpose(image).convert("RGB"))
+
+    def _badge(self, speaker, talking):
+        import numpy as np
+        from PIL import Image, ImageDraw
+        badge = Image.new("RGB", (206, 47), GOLD if talking else MINT)
+        name = speaker.upper().replace("_", " ")
+        size, lines = fit(name, 194, self.width, 22, 9)
+        pen = ImageDraw.Draw(badge)
+        for i, line in enumerate(lines):
+            y = 22+(i-(len(lines)-1)/2)*(size+1)
+            pen.text((103, y), line, anchor="mm", font=self.font(size), fill=INK)
+        return np.asarray(badge)
+
+    def _lettering(self, text, talking):
+        import numpy as np
+        from PIL import Image, ImageDraw
+        panel = Image.new("RGB", (936, 96), INK)
+        pen = ImageDraw.Draw(panel)
+        paper = (255, 253, 244) if talking else PAPER
+        pen.rounded_rectangle((0, 0, 935, 95), radius=25 if talking else 2, fill=paper)
+        for x in range(19, 51, 8):
+            for y in range(14, 86, 8):
+                pen.ellipse((x, y, x+3, y+3), fill=(219, 178, 96))
+        if text:
+            size, lines = fit(text, 848, self.width)
+            for i, line in enumerate(lines):
+                y = 46+(i-(len(lines)-1)/2)*(size+6)
+                pen.text((486, y), line, anchor="mm", font=self.font(size), fill=INK)
+        return np.asarray(panel)
+
+    def compose(self, view, cue, ms, values, index, detail):
+        import numpy as np
+        from PIL import Image
+        frame = self.base.copy()
+        frame[15:411, 15:723] = view
+        name, text, talking = caption_state(cue, self.narrator)
+        portrait = portrait_for(name, self.portraits) if talking else None
+        target = (206, 223)
+        if portrait:
+            key, point, area = portrait
+            pic = Image.fromarray(self.art(key))
+            crop = portrait_box(pic.size, target, point, area)
+            inset = pic.resize(target, Image.Resampling.BILINEAR, box=crop)
+        else:
+            inset = detail
+        frame[88:311, 739:945] = np.asarray(inset)
+        frame[317:364, 739:945] = self.badge(name, talking)
+        frame[426:522, 12:948] = self.lettering(text, talking)
+        if talking:
+            for j in range(16):
+                frame[410+j, 825-j:826+j] = (255, 253, 244)
+        draw_meter(frame, values, index, GOLD if talking else MINT)
+        draw_opener(frame, self.card, ms, self.duration)
+        frame[530:535, 12:12+progress_width(index, self.total, 936)] = GOLD
+        return frame
+

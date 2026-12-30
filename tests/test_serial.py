@@ -88,3 +88,10 @@ class SerialTests(unittest.TestCase):
         self.assertIn("START=8\nEND=12", meta)
         self.assertEqual(s.progress_width(9, 10, 240), 240)
 
+
+    def test_speaker_binding(self):
+        cue = (0, 30, "Hello", "B")
+        self.assertEqual(s.caption_state(cue, "N"), ("B", "Hello", True))
+        self.assertEqual(s.caption_state(None, "N"), ("N", "", False))
+        self.assertFalse(s.caption_state((30, 60, "Once", "N"), "N")[2])
+
