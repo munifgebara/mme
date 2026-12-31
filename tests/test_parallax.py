@@ -148,6 +148,15 @@ class ParallaxTest(unittest.TestCase):
         self.assertAlmostEqual(travel(3.6), travel(1.5)/2, 5)
         self.assertAlmostEqual(travel(1.5, depth_scale=.5), travel(1.5)/2, 5)
 
+    def test_person_in_the_backdrop_stays_sharp_and_still(self):
+        view = dict(zoom=[1.5, 1.5], focus=[.5, .5])
+        near, far = (moves([dict(scene=self.scene, length=4000, speaker="Ana",
+                                 faces=dict(Ana=point))], [view])[0]["parallax"]
+                     for point in ((.5, .5), (.25, .5)))
+        self.assertGreater(near["defocus"], 0)
+        self.assertEqual(far["defocus"], 0)
+        self.assertLess(far["pivot"], .2)
+
     def test_bad_values(self):
         for bad in (dict(scene="none"), dict(scene=1), dict(move=[1, 0, 0]), dict(move=[0, 0]),
                     dict(pivot=True), dict(defocus=-1), dict(extra=1)):
