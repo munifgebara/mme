@@ -20,7 +20,7 @@ Antes da entrega, adicione `--decode` ao comando com `--verify` para decodificar
 
 ### Reusar imagens sem parecer estático
 
-`mme.variety.schedule(quantidade, imagens, hold=3)` mantém a ordem da história e muda de imagem depois de alguns planos. `framings(planos)` escolhe zoom, foco e deslocamento, compara com os últimos enquadramentos da mesma imagem e deixa a câmera parada nas falas. `repetition(planos_do_roteiro)` informa a maior permanência em uma imagem e os cortes que quase não mudam o quadro. Defina `limit` no plano quando o arquivo for pequeno demais para closes. Projete as âncoras dos personagens com o zoom e o foco escolhidos antes de posicionar os balões.
+`mme.variety.schedule(quantidade, imagens, hold=3)` mantém a ordem da história e muda de imagem depois de alguns planos. `beats(falas, split)` agrupa as legendas em planos de até 8 s, para que um bloco longo de narração tenha mais de um quadro. `framings(planos)` escolhe zoom, foco e deslocamento, compara com os últimos enquadramentos da mesma imagem e deixa a câmera parada nas falas. `repetition(planos_do_roteiro)` informa a maior permanência em uma imagem e os cortes que quase não mudam o quadro. Defina `limit` no plano quando o arquivo for pequeno demais para closes. Projete as âncoras dos personagens com o zoom e o foco escolhidos antes de posicionar os balões.
 
 ### Encontrar imagens que faltam
 

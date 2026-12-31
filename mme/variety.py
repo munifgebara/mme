@@ -21,6 +21,34 @@ def schedule(count, images, hold=3):
     return [images[i] for i in order]
 
 
+def beats(rows, split, longest=8000, shortest=1800):
+    """Group caption cues into shots, also inside a long narration block.
+
+    `rows` need `personagem`. `split(row)` yields (start, end, text) cues.
+    Return lists of (row, start, end, text). Rows by NARRADOR may share a shot
+    with one speaking character. Two characters never share one.
+    """
+    if not 0 < shortest <= longest:
+        raise ValueError("Expected 0 < shortest <= longest")
+    result, current, who = [], [], None
+    for row in rows:
+        speaker = None if row["personagem"].strip().upper() == "NARRADOR" else row["personagem"]
+        for start, end, text in split(row):
+            if current:
+                length = start-current[0][1]
+                new_voice = speaker and who and speaker != who
+                full = end-current[0][1] > longest
+                turn = speaker != who and end-start >= shortest
+                if new_voice or (length >= shortest and (full or turn)):
+                    result.append(current)
+                    current, who = [], None
+            current.append((row, start, end, text))
+            who = who or speaker
+    if current:
+        result.append(current)
+    return result
+
+
 def window(zoom, focus):
     """Return the visible (left, top, size) of a 16:9 still, clamped like the renderer."""
     return *(min(1-1/zoom, max(0, p-.5/zoom)) for p in focus), 1/zoom
@@ -34,11 +62,25 @@ def overlap(a, b):
     return w*h/(an*an+bn*bn-w*h)
 
 
+def cropped(faces, zoom, focus):
+    """Count heads cut by the frame. Points mark mouths, so allow more room above."""
+    left, top, size = window(zoom, focus)
+    count = 0
+    for x, y in faces.values():
+        box = max(0, x-.06), max(0, y-.13), min(1, x+.06), min(1, y+.05)
+        width = min(box[2], left+size)-max(box[0], left)
+        height = min(box[3], top+size)-max(box[1], top)
+        area = max(0, width)*max(0, height)
+        count += 1e-9 < area < (box[2]-box[0])*(box[3]-box[1])-1e-9
+    return count
+
+
 def _candidates(faces, speaker):
     if speaker in faces:
         x, y = faces[speaker]
         side = .08 if x < .5 else -.08
-        for zoom, shift in ((1.5, 0), (1.22, side), (1.8, 0), (1.35, side)):
+        for zoom, shift in ((1.5, 0), (1.22, side), (1.8, 0), (1.35, side), (1.35, -side),
+                            (1.65, -side)):
             yield (zoom, zoom), (min(1, max(0, x+shift)), min(1, y+.12)), None
         yield (1, 1), (.5, .5), None
         return
@@ -72,6 +114,8 @@ def framings(shots):
             # Recent framings matter most. Older ones may return later.
             cost = max((overlap(start, old)/(age+1) for age, old in enumerate(reversed(past[-4:]))),
                        default=0)
+            # A fresh angle is not worth half a head at the edge of the frame.
+            cost += .4*max(cropped(shot.get("faces") or {}, *view) for view in (start, stop))
             ranked.append((round(cost, 6), i, zoom, focus, end, stop))
         _, _, zoom, focus, end, stop = min(ranked)
         past.append(stop)

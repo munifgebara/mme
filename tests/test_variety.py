@@ -1,6 +1,6 @@
 import unittest
 
-from mme.variety import framings, overlap, repetition, schedule
+from mme.variety import beats, cropped, framings, overlap, repetition, schedule
 
 
 class VarietyTests(unittest.TestCase):
@@ -13,6 +13,20 @@ class VarietyTests(unittest.TestCase):
         self.assertEqual(schedule(5, ["one"], hold=2), ["one"]*5)
         for bad in ((0, "A"), (2, ""), (2, "AA")):
             self.assertRaises(ValueError, schedule, *bad)
+
+    def test_beats_cut_long_blocks_and_turns(self):
+        def split(row):
+            return [(a, a+3000, "x") for a in range(row["a"], row["b"], 3000)]
+
+        rows = [dict(personagem=who, a=a, b=b) for who, a, b in
+                (("NARRADOR", 0, 21000), ("Ana", 21000, 24000), ("Rui", 24000, 27000))]
+        groups = beats(rows, split)
+        self.assertEqual([c for g in groups for c in g],
+                         [(r, *c) for r in rows for c in split(r)])
+        self.assertLessEqual(max(g[-1][2]-g[0][1] for g in groups), 8000)
+        for group in groups:
+            self.assertLess(len({c[0]["personagem"] for c in group}-{"NARRADOR"}), 2)
+        self.assertRaises(ValueError, beats, rows, split, 1000, 2000)
 
     def test_overlap(self):
         full = (1, (.5, .5))
@@ -31,6 +45,15 @@ class VarietyTests(unittest.TestCase):
             if shot["speaker"]:
                 self.assertEqual(view["zoom"][0], view["zoom"][1])
                 self.assertNotIn("focus_end", view)
+
+    def test_heads_stay_whole(self):
+        faces = {"A": (.3, .4)}
+        self.assertEqual(cropped(faces, 1, (.5, .5)), 0)
+        self.assertEqual(cropped(faces, 2, (.55, .5)), 1)
+        self.assertEqual(cropped(faces, 2, (1, 1)), 0)
+        shots = [dict(image="x", faces={"A": (.3, .4), "B": (.6, .4)}) for _ in range(6)]
+        for view in framings(shots):
+            self.assertEqual(cropped(shots[0]["faces"], view["zoom"][0], view["focus"]), 0)
 
     def test_small_files_limit_zoom(self):
         views = framings([dict(image="x", limit=1.1)]*8)

@@ -24,7 +24,7 @@ Before delivery, add `--decode` to `--verify` to decode every video frame and th
 
 ### Reuse stills without looking static
 
-`mme.variety.schedule(count, images, hold=3)` keeps story order and cuts away after a few shots. `framings(shots)` picks the zoom, focus and pan, compares each framing with the last ones used for that image and keeps the camera still during speech. `repetition(script_shots)` reports the longest hold on one image and the cuts that barely change the picture. Set `limit` on a shot when its file is too small for close-ups. Project speaker anchors with the chosen zoom and focus before placing balloons.
+`mme.variety.schedule(count, images, hold=3)` keeps story order and cuts away after a few shots. `beats(rows, split)` groups cues into shots of up to 8 s, so a long narration block gets more than one picture. `framings(shots)` picks the zoom, focus and pan, compares each framing with the last ones used for that image and keeps the camera still during speech. `repetition(script_shots)` reports the longest hold on one image and the cuts that barely change the picture. Set `limit` on a shot when its file is too small for close-ups. Project speaker anchors with the chosen zoom and focus before placing balloons.
 
 ### Find missing artwork
 
