@@ -94,11 +94,26 @@ def standing(depth):
     return np.clip((depth-base-.09)/.05, 0, 1).astype(np.float32)
 
 
-def split(image, depth, matte, fill=telea, measure=None):
+def whole(alpha, least=.008):
+    """Drop loose scraps. Half a face in front of its own faded copy looks like a ghost."""
+    import cv2
+    import numpy as np
+
+    small = cv2.resize(alpha, (640, 360), interpolation=cv2.INTER_AREA)
+    count, marks, stats, _ = cv2.connectedComponentsWithStats((small > .5).astype(np.uint8))
+    keep = np.isin(marks, [i for i in range(1, count) if stats[i][4] >= least*640*360])
+    keep = cv2.dilate(keep.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    return alpha*cv2.resize(keep, alpha.shape[::-1], interpolation=cv2.INTER_LINEAR)
+
+
+def split(image, depth, matte, fill=telea, measure=None, solid_areas=(), far_areas=()):
     """Build the four planes of a scene from one BGR still and its two maps.
 
     With `measure`, the completed backdrop gets a depth map of its own. That keeps walls
     straight behind the figures. Otherwise the depth is interpolated across the gap.
+    `solid_areas` are polygons of (x, y) panel fractions that belong to the foreground,
+    such as a laptop screen the matte took for scenery. `far_areas` belong to the backdrop,
+    such as distant faces the matte only half selected.
     """
     import cv2
     import numpy as np
@@ -110,6 +125,11 @@ def split(image, depth, matte, fill=telea, measure=None):
     # Half-transparent interiors would show the plate through a shirt or a table.
     alpha = np.clip((alpha-.35)/.4, 0, 1)
     alpha = np.maximum(alpha, cv2.resize(standing(depth), (w, h), interpolation=cv2.INTER_CUBIC))
+    alpha = whole(alpha)
+    for area in far_areas:
+        cv2.fillPoly(alpha, [np.round(np.array(area)*(w, h)).astype(np.int32)], 0, cv2.LINE_AA)
+    for area in solid_areas:
+        cv2.fillPoly(alpha, [np.round(np.array(area)*(w, h)).astype(np.int32)], 1, cv2.LINE_AA)
     # Snap the edge to the ink outline (guided filter).
     box = lambda v: cv2.blur(v, (int(4*unit) | 1,)*2)
     mg, ma = box(guide), box(alpha)
@@ -169,7 +189,7 @@ def _fill(values, hole):
     return np.where(hole, result, values).astype(np.float32)
 
 
-def prepare(image, output, depth_model, matte_model, fill=telea):
+def prepare(image, output, depth_model, matte_model, fill=telea, solid_areas=(), far_areas=()):
     """Write the planes of one still to a new folder and return its path."""
     import cv2
     import numpy as np
@@ -185,7 +205,8 @@ def prepare(image, output, depth_model, matte_model, fill=telea):
     if pixels.shape[1] > WIDTH:
         pixels = cv2.resize(pixels, (WIDTH, WIDTH*9//16), interpolation=cv2.INTER_AREA)
     measure = depth_meter(depth_model)
-    planes = split(pixels, measure(pixels), cutter(matte_model)(pixels), fill, measure)
+    planes = split(pixels, measure(pixels), cutter(matte_model)(pixels), fill, measure,
+                   solid_areas, far_areas)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         folder = Path(tmp)/"scene"

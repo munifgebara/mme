@@ -77,7 +77,7 @@ Download the models yourself: [Depth Anything V2 Small](https://github.com/fabio
 - `defocus` blurs what lies beyond the pivot, in pixels of a 1280-pixel picture.
 - `parallax.moves(shots, views)` fills these fields from the output of `variety.framings` and leaves room at the edges.
 
-Look at the prepared `plate.png` and `front.png`. A missed object stays in the backdrop and bends slightly at its outline. Reduce `move` or leave out `parallax` for that still.
+Look at the prepared `plate.png` and `front.png`. A missed object stays in the backdrop and bends slightly at its outline. To fix it, call `mme.depth.prepare` from Python with `solid_areas`, a list of polygons in panel fractions that belong to the foreground. `far_areas` sends half-selected distant figures back to the backdrop. You can also reduce `move`, pass `depth_scale` below 1 to `moves`, or leave out `parallax` for that still.
 
 ## Match speech to the correct speaker
 

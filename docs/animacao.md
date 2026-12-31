@@ -77,7 +77,7 @@ Baixe os modelos por conta própria: [Depth Anything V2 Small](https://github.co
 - `defocus` desfoca o que está além do pivô, em pixels de uma imagem com 1280 de largura.
 - `parallax.moves(shots, views)` preenche esses campos a partir da saída de `variety.framings` e deixa folga nas bordas.
 
-Confira `plate.png` e `front.png`. Um objeto que o recorte não pegou fica no cenário e entorta um pouco no contorno. Reduza `move` ou deixe essa imagem sem `parallax`.
+Confira `plate.png` e `front.png`. Um objeto que o recorte não pegou fica no cenário e entorta um pouco no contorno. Para corrigir, chame `mme.depth.prepare` no Python com `solid_areas`, uma lista de polígonos em frações do painel que pertencem ao primeiro plano. `far_areas` devolve ao cenário as figuras distantes que o recorte pegou pela metade. Também dá para reduzir `move`, passar `depth_scale` abaixo de 1 para `moves` ou deixar essa imagem sem `parallax`.
 
 ## Associar a fala ao personagem certo
 

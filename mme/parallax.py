@@ -122,8 +122,9 @@ def moves(shots, views):
     """Add depth movement to the views made by `variety.framings`.
 
     A shot has `scene` (prepared folder or None), `length` in ms, and the same optional
-    `faces` and `speaker`. The speaker's plane holds still, so balloon tails stay on the
-    mouth while the backdrop slides. Zoom and focus leave room for the slide.
+    `faces` and `speaker`. `depth_scale` below 1 calms a crowded still. The speaker's plane
+    holds still, so balloon tails stay on the mouth while the backdrop slides. Zoom and
+    focus leave room for the slide.
     """
     if len(shots) != len(views):
         raise ValueError("Expected one view for each shot")
@@ -131,7 +132,9 @@ def moves(shots, views):
     for shot, view in zip(shots, views):
         view = dict(view)
         if shot.get("scene"):
-            travel = min(LONGEST, TRAVEL*shot["length"]/1000)
+            # Past this zoom, a tight insert would magnify the slide too.
+            tight = min(1, 1.8/max(view["zoom"]))
+            travel = min(LONGEST, TRAVEL*shot["length"]/1000)*tight*shot.get("depth_scale", 1)
             face = (shot.get("faces") or {}).get(shot.get("speaker"))
             pivot = round(depth_at(shot["scene"], face), 4) if face else .4
             side = -side

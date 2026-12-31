@@ -79,6 +79,22 @@ class ParallaxTest(unittest.TestCase):
         self.assertGreater(self.planes["front"][400, 640, 3], 250)
         self.assertEqual(self.planes["front"][400, 100, 3], 0)
 
+    def test_forced_areas_and_scraps(self):
+        from mme.depth import split
+        image = self.np.full((720, 1280, 3), 128, self.np.uint8)
+        depth = self.np.full((360, 640), .1, self.np.float32)
+        matte = self.np.zeros((360, 640), self.np.float32)
+        matte[100:300, 300:400] = 1
+        matte[50:62, 100:112] = 1  # a scrap, about .06% of the panel
+        box = lambda x: [(x, .4), (x+.1, .4), (x+.1, .7), (x, .7)]
+        alpha = lambda **more: split(image, depth, matte, **more)["front"][..., 3]
+        plain = alpha()
+        self.assertGreater(plain[400, 700], 250)
+        self.assertEqual(plain[112, 212], 0)
+        self.assertEqual(plain[400, 1090], 0)
+        self.assertGreater(alpha(solid_areas=[box(.8)])[400, 1090], 250)
+        self.assertLess(alpha(far_areas=[box(.5)])[400, 700], 5)
+
     def test_planes_slide_and_pivot_holds(self):
         shot = self.plan(move=[.05, 0, 0], pivot=.9).shots[0]
         clip = list(frames(shot, 720))
@@ -123,6 +139,14 @@ class ParallaxTest(unittest.TestCase):
         self.assertLess(first["parallax"]["move"][0]*second["parallax"]["move"][0], 0)
         self.assertLessEqual(abs(second["parallax"]["move"][0]), .06)
         self.assertEqual(third, views[2])
+
+    def test_tight_and_calm_shots_slide_less(self):
+        def travel(zoom, **more):
+            view = dict(zoom=[zoom, zoom], focus=[.5, .5])
+            shot = dict(scene=self.scene, length=4000, **more)
+            return abs(moves([shot], [view])[0]["parallax"]["move"][0])
+        self.assertAlmostEqual(travel(3.6), travel(1.5)/2, 5)
+        self.assertAlmostEqual(travel(1.5, depth_scale=.5), travel(1.5)/2, 5)
 
     def test_bad_values(self):
         for bad in (dict(scene="none"), dict(scene=1), dict(move=[1, 0, 0]), dict(move=[0, 0]),
