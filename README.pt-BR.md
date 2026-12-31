@@ -18,6 +18,10 @@ Antes da entrega, adicione `--decode` ao comando com `--verify` para decodificar
 
 `split_cues` corta primeiro na pontuação. Sem ela, mantém conectivos como “da” e “uma” junto da palavra seguinte. `Panel.narration(inicio, fim, texto)` desenha uma caixa baixa do tamanho do texto, que deixa mais da arte à vista do que uma caixa de largura total.
 
+### Reusar imagens sem parecer estático
+
+`mme.variety.schedule(quantidade, imagens, hold=3)` mantém a ordem da história e muda de imagem depois de alguns planos. `framings(planos)` escolhe zoom, foco e deslocamento, compara com os últimos enquadramentos da mesma imagem e deixa a câmera parada nas falas. `repetition(planos_do_roteiro)` informa a maior permanência em uma imagem e os cortes que quase não mudam o quadro. Defina `limit` no plano quando o arquivo for pequeno demais para closes. Projete as âncoras dos personagens com o zoom e o foco escolhidos antes de posicionar os balões.
+
 ### Encontrar imagens que faltam
 
 Lista as cenas sem imagem, as cenas longas com poucas imagens e os arquivos menores que 1280 × 720. Os nomes seguem `Cxx-Syy-zz`, com qualquer descrição depois.
@@ -84,6 +88,7 @@ O primeiro comando cria um cartão de teste. O segundo valida o roteiro sem rend
 - `fps` aceita inteiros de 1 a 60 e assume 24. A saída padrão é 1280 × 720, H.264, yuv420p. Use `height` igual a 1080 para gerar 1920 × 1080. O recorte central preenche 16:9.
 - Cada plano começa no fim do anterior. `end_ms` é o tempo absoluto do corte, exclusivo. O motor arredonda a posição de cada corte para o quadro mais próximo e exige pelo menos um quadro por plano.
 - `image` aceita JPG, PNG ou MP4. Um MP4 começa no primeiro quadro, usa só o vídeo e mantém o último quadro se for curto.
+- `focus_end` indica o centro final, opcional. A câmera se desloca a partir de `focus` com a mesma suavização do zoom. Exige zoom acima de 1.
 - `zoom` define os fatores inicial e final de 1 a 10 para uma imagem. `focus` indica o centro desejado em coordenadas normalizadas após o recorte, limitado às bordas. A câmera usa frações de pixel para suavizar aproximações lentas. Os padrões são [1, 1] e [0.5, 0.5].
 - `overlay` é um arquivo ASS opcional com tempos relativos ao início do plano. As formas e falas ficam gravadas na imagem. As fontes instaladas influenciam o desenho. Testado com Arial, Comic Sans MS, Impact e Consolas no Windows.
 - `audio` aceita WAV, MP3, FLAC e M4A. A faixa global é codificada em AAC, aparada ou completada com silêncio até o último corte. `subtitles` incorpora o SRT como faixa opcional em português. Ambos são opcionais.
