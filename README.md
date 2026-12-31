@@ -20,6 +20,18 @@ Use `python -m mme episode.json --verify out/episode.mp4 --json` for a technical
 
 Before delivery, add `--decode` to `--verify` to decode every video frame and the expected audio. This catches damaged packets even when stream metadata looks correct.
 
+`split_cues` breaks at punctuation first. Otherwise it keeps Portuguese connectors such as “da” and “uma” with the next word. `Panel.narration(start, end, text)` draws a low caption sized to its text, which leaves more of the artwork visible than a full-width box.
+
+### Find missing artwork
+
+List empty scenes, long scenes with too few images and files smaller than 1280 × 720. Name the images `Cxx-Syy-zz` followed by any description.
+
+```powershell
+python -m mme.inventory local/C03/linha_do_tempo.json local/C03/art --chapter 3 --every 90
+```
+
+`--every` sets the desired seconds per image. Pass `--duration-ms` to include trailing silence and `--json` for machine-readable output, which includes file names.
+
 ### Deliver a local series
 
 Keep the approved MP4 files and playlist in one directory. Supply the intended order explicitly and use a new name for each export.

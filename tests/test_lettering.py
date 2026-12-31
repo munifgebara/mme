@@ -7,7 +7,7 @@ from pathlib import Path
 
 from examples.lettering import build
 from mme.comic import Panel
-from mme.lettering import Style, layout, measure
+from mme.lettering import Style, layout, measure, wrap
 from mme.panels import Projection
 from mme.render import render
 from mme.timeline import load
@@ -41,6 +41,26 @@ class LetteringTest(unittest.TestCase):
             layout(Style(), "x"*2000, "A", {})
         with self.assertRaises(ValueError):
             Style(dots=1.1)
+
+    def test_balanced_lines(self):
+        text = "Pronto. O robô levou uma caixa de parafusos até o depósito,"
+        lines = wrap(text, 36, 1050)
+        self.assertEqual(" ".join(lines), text)
+        self.assertEqual(len(lines), 2)
+        a, b = (measure(line, 36) for line in lines)
+        self.assertLess(max(a, b)/min(a, b), 1.4)
+        self.assertEqual(wrap("Uma\nduas", 36, 1050), ["Uma", "duas"])
+
+    def test_narration_fits_text(self):
+        panel = Panel(1000)
+        x, y, w, h = panel.narration(0, 1000, "Oi.")
+        self.assertLess(w, 150)
+        long = panel.narration(0, 1000, "O robô levou uma caixa de parafusos até o depósito " * 2)
+        self.assertGreater(long[3], h)
+        for x, y, w, h in ((x, y, w, h), long):
+            self.assertGreaterEqual(min(x, y, 1280-x-w, 720-y-h), panel.style.margin)
+        self.assertRaises(ValueError, panel.narration, 0, 1000, "longo " * 500)
+        self.assertRaises(ValueError, panel.narration, 0, 1000, "Oi.", 12)
 
     def test_diagonal_clip(self):
         projection = Projection(0, 0, 1, 0, 640, 60)

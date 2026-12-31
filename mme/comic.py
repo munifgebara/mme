@@ -78,6 +78,25 @@ class Panel:
         self.rect(t, u, x, y, w, h, fill or s.accent, 4, stroke=3)
         self.text(t, u, x+w//2, y+h//2, "\n".join(lines), 31, s.ink, s.font, fx=r"\i1")
 
+    def narration(self, t, u, text, size=32, bottom=676):
+        """Fit a low caption to its text so that it hides less of the artwork.
+
+        Return (x, y, width, height) for layout checks.
+        """
+        s = self.style
+        if not 26 <= size <= 42:
+            raise ValueError("Narration size must be in [26, 42]")
+        lines = wrap(text, size, 860)
+        w = max(measure(line, size) for line in lines)+58
+        h = (size+5)*len(lines)+22
+        x, y = (1280-w)//2, bottom-h
+        if y < s.margin or bottom > 720-s.margin:
+            raise ValueError("Narration exceeds the safe area")
+        self.rect(t, u, x, y, w, h, INK, 3)
+        self.rect(t, u, x, y, 7, h, s.accent, 4)
+        self.text(t, u, 643, y+h//2, "\n".join(lines), size, PAPER, s.font)
+        return x, y, w, h
+
     def effect(self, t, u, x, y, text, size=76, fill=None):
         s = self.style
         if not 24 <= size <= 144:

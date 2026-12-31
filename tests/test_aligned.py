@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from mme.aligned import classic_script, read_aligned, split_cues
+from mme.aligned import CONNECTORS, classic_script, read_aligned, split_cues
 
 
 class AlignedTests(unittest.TestCase):
@@ -32,6 +32,21 @@ class AlignedTests(unittest.TestCase):
             self.assertTrue(all(a < b for a, b, _ in parts))
             self.assertEqual([x[1] for x in parts[:-1]], [x[0] for x in parts[1:]])
             self.assertEqual((parts[0][0], parts[-1][1]), (50, end))
+
+    def test_break_keeps_connectors_with_their_phrase(self):
+        text = ("O robô azul da oficina levou uma caixa de parafusos "
+                "para o depósito e guardou a chave na gaveta do armário")
+        row = dict(self.row, texto=text, fim_ms=9000)
+        parts = [part[2] for part in split_cues(row, 83)]
+        self.assertEqual(" ".join(parts), text)
+        self.assertEqual(len(parts), 2)
+        self.assertLess(abs(len(parts[0])-len(parts[1])), 20)
+        for limit in range(20, 84):
+            parts = [part[2] for part in split_cues(row, limit)]
+            self.assertEqual(" ".join(parts), text)
+            self.assertLessEqual(max(map(len, parts)), limit)
+            for part in parts[:-1]:
+                self.assertNotIn(part.split()[-1], CONNECTORS)
 
     def test_script_end_follows_audio(self):
         shots = [dict(image="a.jpg", end_ms=800), dict(image="b.jpg", end_ms=990)]

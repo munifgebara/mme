@@ -31,8 +31,25 @@ def measure(text, size):
 
 
 def wrap(text, size, width):
+    """Use the fewest lines that fit, then even out their widths."""
     if not text.strip():
         raise ValueError("Empty lettering")
+    lines = []
+    for paragraph in text.splitlines():
+        rows = _greedy(paragraph, size, width)
+        lo, hi = max((measure(w, size) for w in paragraph.split()), default=width), width
+        while len(rows) > 1 and lo < hi:
+            middle = (lo+hi)//2
+            attempt = _greedy(paragraph, size, middle)
+            if len(attempt) <= len(rows):
+                rows, hi = attempt, middle
+            else:
+                lo = middle+1
+        lines.extend(rows)
+    return lines
+
+
+def _greedy(text, size, width):
     lines = []
     for paragraph in text.splitlines():
         current = ""

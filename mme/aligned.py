@@ -23,6 +23,26 @@ def read_aligned(path, duration):
             for row in rows]
 
 
+# Portuguese words that belong with the word after them.
+CONNECTORS = frozenset("""a à ao aos as às até com como cada cujo cuja da das de do dos e em
+entre essa esse esta este eu mais mas me meu minha muito na nas não nem no nos num numa o os ou
+para pela pelas pelo pelos per por porque pra quando que se sem seu seus sob sobre sua suas
+um uma umas uns""".split())
+
+
+def _phrase_break(tokens, i, j, limit):
+    """Without punctuation, balance the last two cues and never end on a connector."""
+    offset, stop = tokens[i].start(), tokens[-1].end()
+    ends = [k for k in range(i+1, j+1) if tokens[k-1].end()-offset >= limit*.3
+            and tokens[k-1].group().casefold() not in CONNECTORS]
+    if stop-offset <= limit*2:
+        closing = [k for k in ends if stop-tokens[k].start() <= limit]
+        if closing:
+            half = (stop-offset)/2
+            return min(closing, key=lambda k: abs(tokens[k-1].end()-offset-half))
+    return ends[-1] if ends else j
+
+
 def split_cues(row, limit=72, minimum=270):
     """Prefer punctuation and use the last spoken word to time each cut."""
     a, b = row["inicio_ms"], row["fim_ms"]
@@ -42,8 +62,7 @@ def split_cues(row, limit=72, minimum=270):
             candidates = [k for k in range(i+1, j+1)
                           if tokens[k-1].end()-offset >= limit*.52
                           and tokens[k-1].group()[-1] in ".,!?;:"]
-            if candidates:
-                j = candidates[-1]
+            j = candidates[-1] if candidates else _phrase_break(tokens, i, j, limit)
         end = b
         if j < len(tokens) and b-start >= minimum*2:
             index = round(j*len(words)/len(tokens))-1

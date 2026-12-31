@@ -16,6 +16,18 @@ Use `python -m mme episodio.json --verify out/episodio.mp4 --json` para obter um
 
 Antes da entrega, adicione `--decode` ao comando com `--verify` para decodificar todos os quadros e o áudio esperado. A verificação detecta pacotes danificados mesmo quando os metadados parecem corretos.
 
+`split_cues` corta primeiro na pontuação. Sem ela, mantém conectivos como “da” e “uma” junto da palavra seguinte. `Panel.narration(inicio, fim, texto)` desenha uma caixa baixa do tamanho do texto, que deixa mais da arte à vista do que uma caixa de largura total.
+
+### Encontrar imagens que faltam
+
+Lista as cenas sem imagem, as cenas longas com poucas imagens e os arquivos menores que 1280 × 720. Os nomes seguem `Cxx-Syy-zz`, com qualquer descrição depois.
+
+```powershell
+python -m mme.inventory local/C03/linha_do_tempo.json local/C03/art --chapter 3 --every 90
+```
+
+`--every` define os segundos desejados por imagem. Use `--duration-ms` para incluir o silêncio final e `--json` para a saída legível por programas, que inclui nomes de arquivos.
+
 ### Entregar uma série local
 
 Mantenha os MP4 aprovados e a lista de reprodução na mesma pasta. Informe os episódios na ordem desejada e use um nome novo para cada exportação.
