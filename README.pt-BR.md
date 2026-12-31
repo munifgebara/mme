@@ -90,6 +90,7 @@ O primeiro comando cria um cartão de teste. O segundo valida o roteiro sem rend
 - `image` aceita JPG, PNG ou MP4. Um MP4 começa no primeiro quadro, usa só o vídeo e mantém o último quadro se for curto.
 - `focus_end` indica o centro final, opcional. A câmera se desloca a partir de `focus` com a mesma suavização do zoom. Exige zoom acima de 1.
 - `zoom` define os fatores inicial e final de 1 a 10 para uma imagem. `focus` indica o centro desejado em coordenadas normalizadas após o recorte, limitado às bordas. A câmera usa frações de pixel para suavizar aproximações lentas. Os padrões são [1, 1] e [0.5, 0.5].
+- `parallax` dá movimento de profundidade a uma imagem preparada. É opcional. Veja o [guia de animação](docs/animacao.md#dar-profundidade-a-uma-única-ilustração).
 - `overlay` é um arquivo ASS opcional com tempos relativos ao início do plano. As formas e falas ficam gravadas na imagem. As fontes instaladas influenciam o desenho. Testado com Arial, Comic Sans MS, Impact e Consolas no Windows.
 - `audio` aceita WAV, MP3, FLAC e M4A. A faixa global é codificada em AAC, aparada ou completada com silêncio até o último corte. `subtitles` incorpora o SRT como faixa opcional em português. Ambos são opcionais.
 
@@ -139,6 +140,7 @@ O comando `python -m mme roteiro.json --verify filme.mp4` usa o FFprobe para com
 | `mme.timeline` | Validar a estrutura, localizar mídias e calcular os quadros dos cortes |
 | `mme.comic` | Desenhar molduras, balões, caixas de narração e gráficos em ASS |
 | `mme.layers` | Animar camadas transparentes, articulações e paralaxe de câmera |
+| `mme.depth` e `mme.parallax` | Separar uma imagem em planos de profundidade e deslizá-los (extra opcional `depth`) |
 | `mme.panels` e `mme.lettering` | Compor os recortes e vincular falas aos personagens |
 | `mme.poses` | Projetar pontos da arte na câmera e desenhar poses de olhos e boca |
 | `mme.sync` | Ler SRT, mixar áudio e conferir os tempos do MP4 |

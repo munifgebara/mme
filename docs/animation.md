@@ -56,6 +56,29 @@ Save this reduced example next to the generated observatory assets. For the comp
 - The optional `camera` track moves the PNG planes. Each plane subtracts the camera offset times its `parallax` factor, which defaults to 1. Set it to 0 for fixed instruments. Give connected parts identical camera factors and align their pivots.
 - For generated art, `Panel.sprite(path, width, height)` rasterizes ASS shapes at time zero with transparency.
 
+## Give depth to a single still
+
+One flat illustration can move as if it had volume (2.5D). `mme.depth` cuts out the figures, paints the scenery behind them and measures the depth of each point. The renderer then slides near and far points at different speeds.
+
+```powershell
+python -m pip install -e ".[depth]" "torch==2.9.1"
+python -m mme.depth local/scene.jpg -o local/scenes --depth-model local/models/depth_anything_v2_vits_dynamic.onnx --matte-model local/models/isnet-general-use.onnx --fill-model local/models/big-lama.pt
+```
+
+Download the models yourself: [Depth Anything V2 Small](https://github.com/fabio-sim/Depth-Anything-ONNX/releases/tag/v2.0.0), [IS-Net general use](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) and [LaMa](https://github.com/Sanster/models/releases/tag/add_big_lama). They run on the CPU and the artwork stays on your machine. Prepare each still once. Without `--fill-model` you can skip PyTorch, but the scenery behind the figures becomes a smear that shows in larger moves. The LaMa file needs `torch.jit.load`, which PyTorch 2.16 no longer has. Tested with 2.9.1.
+
+```json
+{"image": "scene.jpg", "end_ms": 6000, "zoom": [1.1, 1.15],
+ "parallax": {"scene": "scenes/scene", "move": [0.05, 0, 0.025], "pivot": 0.4, "defocus": 0}}
+```
+
+- `move` is the travel from start to cut in x, y and towards the scene, as a share of the picture. The usual range is 0.02 to 0.06. The speed is constant.
+- `pivot` is the depth that stays with the ordinary camera, from 0 (far) to 1 (near). Use the speaker's depth to keep the balloon tail on the mouth.
+- `defocus` blurs what lies beyond the pivot, in pixels of a 1280-pixel picture.
+- `parallax.moves(shots, views)` fills these fields from the output of `variety.framings` and leaves room at the edges.
+
+Look at the prepared `plate.png` and `front.png`. A missed object stays in the backdrop and bends slightly at its outline. Reduce `move` or leave out `parallax` for that still.
+
 ## Match speech to the correct speaker
 
 This excerpt uses the two generated bot images in the lettering folder. Use `duo.png` as the shot image and `duo.ass` as the overlay. Times are local milliseconds.

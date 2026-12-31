@@ -92,6 +92,7 @@ Paths may be absolute or relative to the script. Use trusted local files. The de
 | `zoom` | For stills, start and end factors between 1 and 10. Defaults to `[1, 1]`. The camera moves at constant speed until the cut. Fractional coordinates keep slow zooms steady. |
 | `focus_end` | Optional final center. The camera pans from `focus` at constant speed, together with the zoom. It needs a zoom above 1. |
 | `focus` | Desired center after cropping, clamped to the image edges. Both coordinates range from 0 to 1. Defaults to `[0.5, 0.5]`. |
+| `parallax` | Optional depth movement for a prepared still. See [animation](docs/animation.md#give-depth-to-a-single-still). |
 | `overlay` | Optional ASS file with shot-relative times. Text and shapes are burned into the video. |
 | `audio` | Optional WAV, MP3, FLAC or M4A. The engine encodes AAC and trims or pads with silence to the last cut. |
 | `subtitles` | Optional UTF-8 SRT file, embedded as a selectable Portuguese track. |
@@ -143,6 +144,7 @@ Run `python -m mme script.json --verify movie.mp4` to compare video timestamps, 
 | `mme.timeline` | Validate input paths and convert absolute cuts to frame counts |
 | `mme.comic` | Draw borders, captions, speech balloons and shapes in ASS |
 | `mme.layers` | Animate transparent overlays, pivots and camera parallax |
+| `mme.depth` and `mme.parallax` | Split one still into depth planes and slide them (optional `depth` extra) |
 | `mme.panels` and `mme.lettering` | Compose panel crops and bind dialogue to speakers |
 | `mme.poses` | Project facial landmarks and draw eye and mouth poses |
 | `mme.sync` | Read SRT, mix audio and verify MP4 timing |

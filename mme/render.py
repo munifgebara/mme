@@ -7,11 +7,39 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from .layers import composite
+from .parallax import frames as parallax_frames
 from .timeline import Shot, Timeline
 from .sync import read_srt, write_srt
+
+
+def _peaks(log: bytes, peaks) -> None:
+    for peak in re.findall(rb"maxrss=(\d+)Ki?B", log):
+        peaks.append(int(peak))
+
+
+def _feed(args: list[str], cwd: Path, frames, peaks=None) -> None:
+    """Encode raw frames made by Python. The log goes to a file, so no pipe can fill up."""
+    with TemporaryFile() as log:
+        command = ["ffmpeg", "-hide_banner", "-nostats", "-benchmark", *args]
+        with subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stderr=log) as process:
+            try:
+                for frame in frames:
+                    process.stdin.write(frame.tobytes())
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+            except BaseException:
+                process.kill()
+                raise
+        log.seek(0)
+        text = log.read()
+    if process.returncode:
+        raise RuntimeError(text.decode(errors="replace")[-800:])
+    if peaks is not None:
+        _peaks(text, peaks)
 
 
 def _run(args: list[str], cwd: Path, peaks=None) -> None:
@@ -22,11 +50,13 @@ def _run(args: list[str], cwd: Path, peaks=None) -> None:
                             cwd=cwd, stderr=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors="replace")[-800:])
-    for peak in re.findall(rb"maxrss=(\d+)Ki?B", result.stderr):
-        peaks.append(int(peak))
+    _peaks(result.stderr, peaks)
 
 
 def _background(shot: Shot, fps: int, height: int) -> str:
+    grade = "eq=contrast=1.07:saturation=1.15"
+    if shot.parallax:
+        return grade + ",setsar=1"
     size = f"{height*16//9}:{height}"
     if shot.image.suffix.lower() == ".mp4":
         if (shot.zoom_start, shot.zoom_end) != (1, 1):
@@ -65,7 +95,7 @@ def _background(shot: Shot, fps: int, height: int) -> str:
             )
         if not moving:
             chain += repeat
-        chain += "eq=contrast=1.07:saturation=1.15"
+        chain += grade
     return chain + ",setsar=1"
 
 
@@ -115,7 +145,14 @@ def _segment(shot: Shot, fps: int, cache: Path, height: int = 720, encoder="libx
     signature = hashlib.sha256(repr(options).encode())
     if shot.layers:
         signature.update(graph.encode())
-    for source in (shot.image, shot.overlay, *(layer.image for layer in shot.layers)):
+    if shot.parallax:
+        # The movement is made in Python, outside the filter graph. Raise the number
+        # when the look of `parallax.frames` changes.
+        signature.update(repr(("parallax", 1, shot.zoom_start, shot.zoom_end, shot.focus, shot.focus_end,
+                               shot.parallax.move, shot.parallax.pivot,
+                               shot.parallax.defocus)).encode())
+    for source in (*(shot.parallax.files if shot.parallax else (shot.image,)),
+                   shot.overlay, *(layer.image for layer in shot.layers)):
         if source:
             with source.open("rb") as stream:
                 signature.update(hashlib.file_digest(stream, "sha256").digest())
@@ -126,13 +163,21 @@ def _segment(shot: Shot, fps: int, cache: Path, height: int = 720, encoder="libx
         folder = Path(tmp)
         if shot.overlay:
             shutil.copyfile(shot.overlay, folder / "overlay.ass")
-        inputs = ["-filter_threads", "1", "-i", str(shot.image)]
+        inputs = ["-filter_threads", "1"]
+        if shot.parallax:
+            inputs += ["-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{height*16//9}x{height}",
+                       "-framerate", str(fps), "-i", "-"]
+        else:
+            inputs += ["-i", str(shot.image)]
         if shot.layers:
             (folder / "layers.txt").write_text(graph, encoding="ascii")
             inputs += ["-filter_complex_threads", "1"]
             for layer in shot.layers:
                 inputs += ["-framerate", str(fps), "-i", str(layer.image)]
-        _run([*inputs, *options, "segment.mp4"], folder, peaks)
+        if shot.parallax:
+            _feed([*inputs, *options, "segment.mp4"], folder, parallax_frames(shot, height), peaks)
+        else:
+            _run([*inputs, *options, "segment.mp4"], folder, peaks)
         (folder / "segment.mp4").replace(dest)
     return dest
 

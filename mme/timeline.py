@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .layers import Key, Layer, parse_layers
+from .parallax import Parallax, parse_parallax
 from .sync import read_srt
 
 
@@ -19,6 +20,7 @@ class Shot:
     layers: tuple[Layer, ...] = ()
     camera: tuple[Key, ...] = ()
     focus_end: tuple[float, float] | None = None
+    parallax: Parallax | None = None
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,8 @@ def load(path: Path) -> Timeline:
     previous = 0
     for i, item in enumerate(data["shots"]):
         field = f"shots[{i}]"
-        _fields(item, {"image", "end_ms", "zoom", "focus", "focus_end", "overlay", "layers", "camera"}, field)
+        _fields(item, {"image", "end_ms", "zoom", "focus", "focus_end", "overlay", "layers", "camera",
+                       "parallax"}, field)
         end = item.get("end_ms")
         if type(end) is not int:
             raise ValueError(f"{field}.end_ms deve ser inteiro")
@@ -102,8 +105,13 @@ def load(path: Path) -> Timeline:
             overlay = _media(path.parent, item["overlay"], {".ass"}, field + ".overlay")
         image = _media(path.parent, item.get("image"), {".png", ".jpg", ".jpeg", ".mp4"}, field + ".image")
         layers, camera = parse_layers(item, path.parent, stop - previous, field)
+        parallax = None
+        if "parallax" in item:
+            if image.suffix.lower() == ".mp4":
+                raise ValueError(f"{field}.parallax requires a still")
+            parallax = parse_parallax(item["parallax"], path.parent, field + ".parallax")
         shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay, layers, camera,
-                          tuple(focus_end) if focus_end != focus else None))
+                          tuple(focus_end) if focus_end != focus else None, parallax))
         previous = stop
     offset = data.get("subtitle_offset_ms", 0)
     if type(offset) is not int or ("subtitle_offset_ms" in data and not subtitles):

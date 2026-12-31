@@ -56,6 +56,29 @@ Salve este exemplo reduzido junto das artes do observatório. O arquivo `demo.js
 - A trilha opcional `camera` desloca as camadas PNG. A posição de cada peça é reduzida pelo deslocamento da câmera multiplicado por `parallax`, cujo padrão é 1. Use 0 para instrumentos fixos. Peças conectadas devem compartilhar o mesmo fator e ter pivôs alinhados.
 - Para desenhos gerados pelo programa, `Panel.sprite(path, width, height)` converte as formas ASS do instante inicial em PNG transparente.
 
+## Dar profundidade a uma única ilustração
+
+Uma ilustração plana pode se mover como se tivesse volume (2.5D). O `mme.depth` recorta as figuras, pinta o cenário atrás delas e mede a profundidade de cada ponto. Depois o renderizador desliza os pontos próximos e distantes em velocidades diferentes.
+
+```powershell
+python -m pip install -e ".[depth]" "torch==2.9.1"
+python -m mme.depth local/scene.jpg -o local/scenes --depth-model local/models/depth_anything_v2_vits_dynamic.onnx --matte-model local/models/isnet-general-use.onnx --fill-model local/models/big-lama.pt
+```
+
+Baixe os modelos por conta própria: [Depth Anything V2 Small](https://github.com/fabio-sim/Depth-Anything-ONNX/releases/tag/v2.0.0), [IS-Net general use](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) e [LaMa](https://github.com/Sanster/models/releases/tag/add_big_lama). Eles rodam na CPU e a arte não sai da sua máquina. Prepare cada imagem uma vez. Sem `--fill-model` não é preciso instalar o PyTorch, mas o cenário atrás das figuras vira um borrão que aparece em movimentos maiores. O arquivo do LaMa precisa de `torch.jit.load`, que o PyTorch 2.16 não tem mais. Testado com a versão 2.9.1.
+
+```json
+{"image": "scene.jpg", "end_ms": 6000, "zoom": [1.1, 1.15],
+ "parallax": {"scene": "scenes/scene", "move": [0.05, 0, 0.025], "pivot": 0.4, "defocus": 0}}
+```
+
+- `move` é o percurso do início ao corte em x, em y e em direção à cena, como fração da imagem. A faixa comum vai de 0,02 a 0,06. A velocidade é constante.
+- `pivot` é a profundidade que acompanha a câmera comum, de 0 (longe) a 1 (perto). Use a profundidade de quem fala para manter a cauda do balão na boca.
+- `defocus` desfoca o que está além do pivô, em pixels de uma imagem com 1280 de largura.
+- `parallax.moves(shots, views)` preenche esses campos a partir da saída de `variety.framings` e deixa folga nas bordas.
+
+Confira `plate.png` e `front.png`. Um objeto que o recorte não pegou fica no cenário e entorta um pouco no contorno. Reduza `move` ou deixe essa imagem sem `parallax`.
+
 ## Associar a fala ao personagem certo
 
 Este trecho usa as imagens dos robôs na pasta do teste de letreiramento. Use `duo.png` como imagem do plano e `duo.ass` como sobreposição. Os tempos são locais, em milissegundos.
