@@ -24,7 +24,7 @@ Before delivery, add `--decode` to `--verify` to decode every video frame and th
 
 ### Reuse stills without looking static
 
-`mme.variety.schedule(count, images, hold=3)` keeps story order and cuts away after a few shots. `beats(rows, split)` groups cues into shots of up to 8 s, so a long narration block gets more than one picture. `framings(shots)` picks the zoom, focus and pan, compares each framing with the last ones used for that image and keeps the camera still during speech. `repetition(script_shots)` reports the longest hold on one image and the cuts that barely change the picture. Set `limit` on a shot when its file is too small for close-ups. Project speaker anchors with the chosen zoom and focus before placing balloons.
+`mme.variety.schedule(count, images, hold=3)` keeps story order and cuts away after a few shots. `beats(rows, split)` groups cues into shots of up to 8 s, so a long narration block gets more than one picture. `framings(shots)` picks the zoom, focus and pan, compares each framing with the last ones used for that image and keeps the camera still during speech. `repetition(script_shots)` reports the longest hold on one image and the cuts that barely change the picture. Set `length` in ms on each shot to give every zoom the same pace. Set `limit` when its file is too small for close-ups. Project speaker anchors with the chosen zoom and focus before placing balloons.
 
 ### Find missing artwork
 
@@ -89,8 +89,8 @@ Paths may be absolute or relative to the script. Use trusted local files. The de
 | `shots` | One or more consecutive shots. The first starts at zero. |
 | `image` | JPG, PNG or MP4. The engine center-crops to fill 16:9. MP4 input starts at frame zero, ignores audio and holds the last frame if needed. |
 | `end_ms` | Absolute end time in milliseconds, exclusive. Each cut rounds to the nearest frame and must advance by at least one frame. |
-| `zoom` | For stills, start and end factors between 1 and 10. Defaults to `[1, 1]`. Fractional camera coordinates keep slow zooms steady. |
-| `focus_end` | Optional final center. The camera pans from `focus` with the same easing as the zoom. It needs a zoom above 1. |
+| `zoom` | For stills, start and end factors between 1 and 10. Defaults to `[1, 1]`. The camera moves at constant speed until the cut. Fractional coordinates keep slow zooms steady. |
+| `focus_end` | Optional final center. The camera pans from `focus` at constant speed, together with the zoom. It needs a zoom above 1. |
 | `focus` | Desired center after cropping, clamped to the image edges. Both coordinates range from 0 to 1. Defaults to `[0.5, 0.5]`. |
 | `overlay` | Optional ASS file with shot-relative times. Text and shapes are burned into the video. |
 | `audio` | Optional WAV, MP3, FLAC or M4A. The engine encodes AAC and trims or pads with silence to the last cut. |

@@ -1,7 +1,6 @@
 """Poses vetoriais para animação limitada. Pontos no espaço da arte de origem."""
 
 from dataclasses import dataclass
-from math import cos, pi
 
 from .comic import Panel
 
@@ -16,8 +15,8 @@ class Camera:
 
     def project(self, i: int, x: float, y: float) -> tuple[float, float]:
         """Espelha o recorte central 16:9 e a trajetória do filtro perspective."""
-        k = min(i / max(1, round((self.frames - 1) * 0.83)), 1)
-        z = self.zoom[0] + (self.zoom[1]-self.zoom[0])*(1-cos(pi*k))/2
+        k = min(i / max(1, self.frames - 1), 1)
+        z = self.zoom[0] + (self.zoom[1]-self.zoom[0])*k
         scale = max(1920 / self.width, 1080 / self.height)
         x = (x-self.width/2)*scale + 960
         y = (y-self.height/2)*scale + 540

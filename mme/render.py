@@ -34,9 +34,9 @@ def _background(shot: Shot, fps: int, height: int) -> str:
         chain = f"fps={fps},scale={size}:force_original_aspect_ratio=increase,crop={size}"
         chain += f",tpad=stop_mode=clone:stop={shot.frames}"
     else:
-        steps = max(1, round((shot.frames - 1) * 0.83))
+        # Constant speed until the cut. Easing to a stop made every cut read as a jolt.
         # Coordenadas fracionárias evitam que o centro oscile com o zoom.
-        ease = f"(1-cos(PI*min((in-1)/{steps},1)))/2"
+        ease = f"min((in-1)/{max(1, shot.frames-1)},1)"
         z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*{ease})"
         x, y = (f"({a:.9f}+({b-a:.9f})*{ease})" if b != a else f"{a:.9f}"
                 for a, b in zip(shot.focus, shot.focus_end or shot.focus))
@@ -48,11 +48,12 @@ def _background(shot: Shot, fps: int, height: int) -> str:
         right, bottom = f"({left}+1/{z})", f"({top}+1/{z})"
         repeat = f"loop=loop={shot.frames-1}:size=1:start=0,settb=1/{fps},setpts=N,"
         # Zoom into the source detail instead of enlarging an already reduced frame.
-        detail = min(2, max(shot.zoom_start, shot.zoom_end))
-        work = f"{round(height*16/9*detail/2)*2}:{round(height*detail/2)*2}"
-        chain = f"scale={work}:force_original_aspect_ratio=increase,crop={work},"
         closeup = max(shot.zoom_start, shot.zoom_end) > 1
         moving = closeup and (shot.zoom_start != shot.zoom_end or shot.focus_end is not None)
+        # A fixed 2:1 reduction keeps moving frames equally sharp.
+        detail = 2 if moving else min(2, shot.zoom_start)
+        work = f"{round(height*16/9*detail/2)*2}:{round(height*detail/2)*2}"
+        chain = f"scale={work}:force_original_aspect_ratio=increase,crop={work},"
         if moving:
             chain += repeat
         if moving or shot.zoom_start != 1:

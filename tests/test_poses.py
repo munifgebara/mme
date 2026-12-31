@@ -10,6 +10,13 @@ class PoseTest(unittest.TestCase):
         self.assertEqual(cam.project(0, 400, 450), (320, 360))
         self.assertEqual(cam.project(11, 400, 450), (640, 360))
 
+    def test_zoom_keeps_constant_speed(self):
+        cam = Camera(1920, 1080, 25, (1, 1.24), (0.5, 0.5))
+        steps = [1280/(cam.project(i, 1060, 540)[0]-640) for i in range(25)]
+        zooms = [12.8/s*steps[0]/12.8 for s in steps]
+        for a, b in zip(zooms, zooms[1:]):
+            self.assertAlmostEqual(b-a, .01)
+
     def test_split_speech(self):
         text = "Uma pergunta simples. Você reparou no espaço vazio entre os pontos?"
         times = list(range(100, 1200, 100))

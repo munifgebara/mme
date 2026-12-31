@@ -59,6 +59,12 @@ class VarietyTests(unittest.TestCase):
         views = framings([dict(image="x", limit=1.1)]*8)
         self.assertLessEqual(max(max(v["zoom"]) for v in views), 1.1)
 
+    def test_zooms_share_one_pace(self):
+        for length in (2000, 6000):
+            zoom = framings([dict(image="x", length=length)])[0]["zoom"]
+            self.assertAlmostEqual((zoom[1]/zoom[0]-1)/length*1000, .015)
+        self.assertLessEqual(framings([dict(image="x", length=60000)])[0]["zoom"][1], 1.12)
+
     def test_static_plan_is_flagged(self):
         items = [dict(image="x", end_ms=ms) for ms in (1000, 3000, 4000)]
         self.assertEqual(repetition(items), dict(shots=3, longest_hold_ms=4000, similar_cuts=2))

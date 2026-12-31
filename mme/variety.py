@@ -2,6 +2,8 @@
 
 # Share of common picture area above which two framings read as the same shot.
 SAME = .7
+# Zoom change per second, so that short and long shots move at the same pace.
+PACE = .015
 
 
 def schedule(count, images, hold=3):
@@ -99,7 +101,8 @@ def framings(shots):
     """Return zoom, focus and optional focus_end for each shot.
 
     A shot has `image`, optional `faces` ({id: (x, y)} in panel fractions),
-    optional `speaker` and optional `limit`, the largest zoom its file supports.
+    optional `speaker`, optional `length` in ms, which sets the zoom from a common
+    pace, and optional `limit`, the largest zoom its file supports.
     Speech keeps a still camera so that balloon tails stay on the mouth.
     """
     history, result = {}, []
@@ -109,6 +112,9 @@ def framings(shots):
         ranked = []
         for i, (zoom, focus, end) in enumerate(_candidates(shot.get("faces") or {},
                                                          shot.get("speaker"))):
+            if "length" in shot and zoom[0] != zoom[1]:
+                change = min(.12, PACE*shot["length"]/1000)
+                zoom = zoom[0], max(1, zoom[0]*(1+change if zoom[1] > zoom[0] else 1-change))
             zoom = tuple(min(limit, z) for z in zoom)
             start, stop = (zoom[0], focus), (zoom[1], end or focus)
             # Recent framings matter most. Older ones may return later.
