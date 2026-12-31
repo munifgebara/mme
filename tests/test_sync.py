@@ -78,6 +78,33 @@ class SyncTest(unittest.TestCase):
         self.assertLess(max(centers) - min(centers), .25)
         self.assertGreater(sum(rows[-1])/sum(rows[0]), 1.08)
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg")
+    def test_pan_between_focus_points(self):
+        shot = Shot(Path("test.png"), 24, 2, 2, (.25, .5), None, focus_end=(.75, .5))
+        raw = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "color=black:s=1280x720,drawbox=x=635:y=0:w=10:h=720:color=white:t=fill",
+            "-vf", _filters(shot, 24) + ",crop=1280:2:0:360,format=gray",
+            "-r", "24", "-frames:v", "24", "-f", "rawvideo", "-"
+        ])
+        rows = [raw[i:i+1280] for i in range(0, len(raw), 2560)]
+        centers = [sum(i*v for i, v in enumerate(row))/max(1, sum(row)) for row in rows]
+        self.assertGreater(centers[0], 1240)
+        self.assertLess(centers[-1], 40)
+        self.assertEqual(centers, sorted(centers, reverse=True))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg")
+    def test_closeup_keeps_source_detail(self):
+        # One-pixel source lines vanish if the frame is reduced before the zoom.
+        shot = Shot(Path("test.png"), 1, 2, 2, (.5, .5), None)
+        raw = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "color=black:s=2560x1440,geq=lum='255*mod(X\\,2)':cb=128:cr=128",
+            "-vf", _filters(shot, 24) + ",crop=100:2:590:360,format=gray",
+            "-frames:v", "1", "-f", "rawvideo", "-"
+        ])[:100]
+        self.assertGreater(max(raw)-min(raw), 150)
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg e FFprobe")
     def test_return_to_full_frame(self):
         shot = Shot(Path("test.png"), 189, 1.035, 1, (.51, .5), None)

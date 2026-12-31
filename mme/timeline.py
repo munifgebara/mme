@@ -18,6 +18,7 @@ class Shot:
     overlay: Path | None
     layers: tuple[Layer, ...] = ()
     camera: tuple[Key, ...] = ()
+    focus_end: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ def load(path: Path) -> Timeline:
     previous = 0
     for i, item in enumerate(data["shots"]):
         field = f"shots[{i}]"
-        _fields(item, {"image", "end_ms", "zoom", "focus", "overlay", "layers", "camera"}, field)
+        _fields(item, {"image", "end_ms", "zoom", "focus", "focus_end", "overlay", "layers", "camera"}, field)
         end = item.get("end_ms")
         if type(end) is not int:
             raise ValueError(f"{field}.end_ms deve ser inteiro")
@@ -90,16 +91,19 @@ def load(path: Path) -> Timeline:
         ):
             raise ValueError(f"{field}.zoom requer dois fatores entre 1 e 10")
         focus = item.get("focus", [0.5, 0.5])
-        if not isinstance(focus, list) or len(focus) != 2 or not all(
-            type(n) in (float, int) and 0 <= n <= 1 for n in focus
-        ):
-            raise ValueError(f"{field}.focus requer duas coordenadas entre 0 e 1")
+        focus_end = item.get("focus_end", focus)
+        for name, point in (("focus", focus), ("focus_end", focus_end)):
+            if not isinstance(point, list) or len(point) != 2 or not all(
+                type(n) in (float, int) and 0 <= n <= 1 for n in point
+            ):
+                raise ValueError(f"{field}.{name} requer duas coordenadas entre 0 e 1")
         overlay = None
         if "overlay" in item:
             overlay = _media(path.parent, item["overlay"], {".ass"}, field + ".overlay")
         image = _media(path.parent, item.get("image"), {".png", ".jpg", ".jpeg", ".mp4"}, field + ".image")
         layers, camera = parse_layers(item, path.parent, stop - previous, field)
-        shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay, layers, camera))
+        shots.append(Shot(image, stop - previous, *zoom, tuple(focus), overlay, layers, camera,
+                          tuple(focus_end) if focus_end != focus else None))
         previous = stop
     offset = data.get("subtitle_offset_ms", 0)
     if type(offset) is not int or ("subtitle_offset_ms" in data and not subtitles):

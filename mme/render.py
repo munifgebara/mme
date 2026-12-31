@@ -34,19 +34,25 @@ def _background(shot: Shot, fps: int, height: int) -> str:
         chain = f"fps={fps},scale={size}:force_original_aspect_ratio=increase,crop={size}"
         chain += f",tpad=stop_mode=clone:stop={shot.frames}"
     else:
-        x, y = shot.focus
         steps = max(1, round((shot.frames - 1) * 0.83))
         # Coordenadas fracionárias evitam que o centro oscile com o zoom.
-        z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*(1-cos(PI*min((in-1)/{steps},1)))/2)"
+        ease = f"(1-cos(PI*min((in-1)/{steps},1)))/2"
+        z = f"({shot.zoom_start:.9f}+({shot.zoom_end-shot.zoom_start:.9f})*{ease})"
+        x, y = (f"({a:.9f}+({b-a:.9f})*{ease})" if b != a else f"{a:.9f}"
+                for a, b in zip(shot.focus, shot.focus_end or shot.focus))
         # Um erro de ponto flutuante ao voltar a 1x pode inverter os limites de clip.
         if shot.zoom_start > shot.zoom_end == 1:
             z = f"max(1,{z})"
-        left = f"clip({x:.9f}-0.5/{z},0,1-1/{z})"
-        top = f"clip({y:.9f}-0.5/{z},0,1-1/{z})"
+        left = f"clip({x}-0.5/{z},0,1-1/{z})"
+        top = f"clip({y}-0.5/{z},0,1-1/{z})"
         right, bottom = f"({left}+1/{z})", f"({top}+1/{z})"
         repeat = f"loop=loop={shot.frames-1}:size=1:start=0,settb=1/{fps},setpts=N,"
-        chain = f"scale={size}:force_original_aspect_ratio=increase,crop={size},"
-        moving = shot.zoom_start != shot.zoom_end
+        # Zoom into the source detail instead of enlarging an already reduced frame.
+        detail = min(2, max(shot.zoom_start, shot.zoom_end))
+        work = f"{round(height*16/9*detail/2)*2}:{round(height*detail/2)*2}"
+        chain = f"scale={work}:force_original_aspect_ratio=increase,crop={work},"
+        closeup = max(shot.zoom_start, shot.zoom_end) > 1
+        moving = closeup and (shot.zoom_start != shot.zoom_end or shot.focus_end is not None)
         if moving:
             chain += repeat
         if moving or shot.zoom_start != 1:
@@ -54,6 +60,7 @@ def _background(shot: Shot, fps: int, height: int) -> str:
                 f"perspective=x0='W*{left}':y0='H*{top}':x1='W*{right}':y1='H*{top}':"
                 f"x2='W*{left}':y2='H*{bottom}':x3='W*{right}':y3='H*{bottom}':"
                 "eval=frame:interpolation=linear,"
+                f"scale={size}:flags=area,"
             )
         if not moving:
             chain += repeat
