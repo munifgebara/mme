@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .depth import PARTS
+from .variety import window
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,15 @@ def _at(scene, part, point):
     h, w = plane.shape[:2]
     value = plane[min(h-1, int(point[1]*h)), min(w-1, int(point[0]*w))]
     return float(value[3] if part == "front" else value)
+
+
+def _filled(scene, view):
+    """Return the share of the frame that figures cover."""
+    alpha = _read(Path(scene)/PARTS["front"])[..., 3]
+    h, w = alpha.shape
+    left, top, size = window(max(view["zoom"]), view["focus"])
+    part = alpha[int(top*h):int((top+size)*h), int(left*w):int((left+size)*w)]
+    return float((part > 127).mean())
 
 
 def frames(shot, height):
@@ -134,7 +144,8 @@ def moves(shots, views):
     A shot has `scene` (prepared folder or None), `length` in ms, and the same optional
     `faces` and `speaker`. `depth_scale` below 1 calms a crowded still. The speaker's plane
     holds still, so balloon tails stay on the mouth while the backdrop slides. Zoom and
-    focus leave room for the slide. The backdrop stays sharp when one of the `faces` is in it.
+    focus leave room for the slide. The backdrop stays sharp when one of the `faces` is in it
+    or when hardly any figure is in the frame.
     """
     if len(shots) != len(views):
         raise ValueError("Expected one view for each shot")
@@ -151,7 +162,7 @@ def moves(shots, views):
             # Narration also pushes in. During speech the frame only slides.
             move = [round(side*travel, 5), 0, 0 if face else round(travel/2, 5)]
             view.update(room(view, move, pivot))
-            soft = min(view["zoom"]) >= 1.3 and not any(
+            soft = min(view["zoom"]) >= 1.3 and _filled(shot["scene"], view) >= .08 and not any(
                 in_backdrop(shot["scene"], point) for point in (shot.get("faces") or {}).values())
             view["parallax"] = dict(scene=str(shot["scene"]), move=move, pivot=pivot,
                                     defocus=1.6 if soft else 0)

@@ -157,6 +157,13 @@ class ParallaxTest(unittest.TestCase):
         self.assertEqual(far["defocus"], 0)
         self.assertLess(far["pivot"], .2)
 
+    def test_empty_insert_stays_sharp(self):
+        def soft(x):
+            view = dict(zoom=[2.5, 2.5], focus=[x, .5])
+            return moves([dict(scene=self.scene, length=4000)], [view])[0]["parallax"]["defocus"]
+        self.assertGreater(soft(.5), 0)
+        self.assertEqual(soft(.2), 0)
+
     def test_bad_values(self):
         for bad in (dict(scene="none"), dict(scene=1), dict(move=[1, 0, 0]), dict(move=[0, 0]),
                     dict(pivot=True), dict(defocus=-1), dict(extra=1)):
